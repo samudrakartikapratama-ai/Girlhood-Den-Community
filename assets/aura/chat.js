@@ -26,7 +26,11 @@
     SALDO: 'Saldo API Aura habis. skp perlu mengisi ulang di console.anthropic.com.',
     BUKAN_INTERNAL: 'Sesimu berakhir. Masuk lagi pakai Face ID.',
     LAMPIRAN_BESAR: 'File terlalu besar. Maksimal sekitar 9 MB.',
-    LAMPIRAN_TIPE: 'Jenis file ini belum bisa dibaca. Pakai foto, PDF, Excel, CSV, atau Word.',
+    LAMPIRAN_TIPE: 'Jenis file ini belum bisa dibaca. Yang bisa: foto, PDF, Excel/CSV, Word, PowerPoint, atau teks. File Google Sheets/Docs: tempel link-nya (bagikan ke "Siapa saja yang memiliki link") atau download sebagai Excel/Word.',
+    LAMPIRAN_DOC_LAMA: 'File Word lama (.doc) belum bisa dibaca. Buka di Word/Google Docs lalu simpan sebagai .docx atau PDF, lalu lampirkan lagi.',
+    LAMPIRAN_FOTO: 'Foto ini tidak bisa dibuka browser (misal format HEIC dari iPhone). Kirim screenshot-nya, atau ubah ke JPG dulu.',
+    SKRIP: 'Pembaca file gagal dimuat karena koneksi. Coba lagi, atau kirim sebagai PDF.',
+    LAMPIRAN_KOSONG: 'File ini kosong atau isinya tidak terbaca. Coba simpan ulang sebagai PDF.',
   };
 
   // ---------- tampilan ----------
@@ -129,7 +133,9 @@
   // ---------- lampiran: foto & PDF dikirim apa adanya; Excel/CSV/Word diubah jadi teks di browser ----------
   let lampiran = null; // { nama, tipe, data }
   const skrip = {};
-  const muatSkrip = src => skrip[src] || (skrip[src] = new Promise((ok, gagal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete skrip[src]; gagal(new Error('SKRIP')); }; document.head.appendChild(s); }));
+  const muatSatu = src => skrip[src] || (skrip[src] = new Promise((ok, gagal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete skrip[src]; s.remove(); gagal(new Error('SKRIP')); }; document.head.appendChild(s); }));
+  // pembaca file dari CDN; kalau jsDelivr diblokir jaringan, coba unpkg
+  const muatSkrip = async jalur => { try { await muatSatu('https://cdn.jsdelivr.net/npm/' + jalur); } catch (_e) { await muatSatu('https://unpkg.com/' + jalur); } };
   const keBase64 = blob => new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
   const MAKS_FILE = 9.5 * 1024 * 1024, MAKS_TEKS = 150000;
 
@@ -141,22 +147,42 @@
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.86));
   }
+  // PowerPoint: ambil teks tiap slide dari file .pptx (zip berisi XML)
+  async function teksPptx(file) {
+    await muatSkrip('jszip@3.10.1/dist/jszip.min.js');
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const slide = Object.keys(zip.files).filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]));
+    const bagian = [];
+    for (const k of slide) {
+      const xml = await zip.files[k].async('string');
+      const teks = [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m => m[1]).join(' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+      bagian.push('### Slide ' + k.match(/\d+/)[0] + '\n' + teks);
+    }
+    return bagian.join('\n\n');
+  }
   async function siapkanLampiran(file) {
     const n = file.name.toLowerCase();
-    if (file.type.startsWith('image/')) return { tipe: 'image/jpeg', data: await keBase64(await fotoKecil(file)) };
+    if (file.type.startsWith('image/') || /\.(heic|heif)$/.test(n)) {
+      try { return { tipe: 'image/jpeg', data: await keBase64(await fotoKecil(file)) }; }
+      catch (_e) { throw new Error('LAMPIRAN_FOTO'); }
+    }
     if (n.endsWith('.pdf')) { if (file.size > MAKS_FILE) throw new Error('LAMPIRAN_BESAR'); return { tipe: 'application/pdf', data: await keBase64(file) }; }
     if (/\.(xlsx|xls|csv)$/.test(n)) {
-      await muatSkrip('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+      await muatSkrip('xlsx@0.18.5/dist/xlsx.full.min.js');
       const wb = XLSX.read(await file.arrayBuffer());
       const teks = wb.SheetNames.map(s => '### Sheet: ' + s + '\n' + XLSX.utils.sheet_to_csv(wb.Sheets[s], { blankrows: false })).join('\n\n');
+      if (!teks.replace(/### Sheet: .*\n?/g, '').trim()) throw new Error('LAMPIRAN_KOSONG');
       return { tipe: 'text/plain', data: teks.slice(0, MAKS_TEKS) };
     }
     if (n.endsWith('.docx')) {
-      await muatSkrip('https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js');
+      await muatSkrip('mammoth@1.8.0/mammoth.browser.min.js');
       const r = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+      if (!r.value.trim()) throw new Error('LAMPIRAN_KOSONG');
       return { tipe: 'text/plain', data: r.value.slice(0, MAKS_TEKS) };
     }
-    if (/\.(txt|md)$/.test(n)) return { tipe: 'text/plain', data: (await file.text()).slice(0, MAKS_TEKS) };
+    if (n.endsWith('.pptx')) { const t = await teksPptx(file); if (!t.trim()) throw new Error('LAMPIRAN_KOSONG'); return { tipe: 'text/plain', data: t.slice(0, MAKS_TEKS) }; }
+    if (n.endsWith('.doc')) throw new Error('LAMPIRAN_DOC_LAMA');
+    if (/\.(txt|md|tsv|json|html?|xml|log)$/.test(n) || file.type.startsWith('text/')) return { tipe: 'text/plain', data: (await file.text()).slice(0, MAKS_TEKS) };
     throw new Error('LAMPIRAN_TIPE');
   }
   function tampilLampiran() {
@@ -168,7 +194,11 @@
     if (!file) return;
     $('lampiran-pilih').classList.remove('hidden'); $('lampiran-nama').textContent = 'Menyiapkan ' + file.name + '…';
     try { lampiran = { nama: file.name, ...(await siapkanLampiran(file)) }; }
-    catch (e) { lampiran = null; $('info-chat').textContent = PESAN_GALAT[e.message] || 'File tidak bisa dibaca. Coba simpan ulang sebagai PDF.'; }
+    catch (e) {
+      lampiran = null;
+      $('info-chat').textContent = PESAN_GALAT[e.message] || 'File tidak bisa dibaca. Coba simpan ulang sebagai PDF.';
+      panggil({ aksi: 'galat-lampiran', nama: file.name, tipe: file.type, ukuran: file.size, galat: String(e && e.message || e) }).catch(() => {});
+    }
     tampilLampiran();
     $('chat-isi').focus();
   }

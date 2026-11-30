@@ -309,6 +309,28 @@ async function blokLampiran(l: Lampiran) {
   return l.jenis === "pdf" ? { type: "document", source: sumber, title: l.nama, cache_control: { type: "ephemeral" } } : { type: "image", source: sumber, cache_control: { type: "ephemeral" } };
 }
 
+// ---------- Link Google Sheets / Docs di pesan: dibaca langsung (ekspor publik) lalu disimpan sebagai lampiran teks ----------
+// Hanya bisa kalau link-nya dibagikan "Siapa saja yang memiliki link". Kalau privat, Aura diberi tahu supaya menjelaskan caranya.
+async function bacaLinkGoogle(pesan: string): Promise<{ nama: string; teks: string } | { galat: string } | null> {
+  const sheet = pesan.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]{20,})/);
+  const doc = pesan.match(/docs\.google\.com\/document\/d\/([a-zA-Z0-9_-]{20,})/);
+  if (!sheet && !doc) return null;
+  const url = sheet ? `https://docs.google.com/spreadsheets/d/${sheet[1]}/export?format=xlsx` : `https://docs.google.com/document/d/${doc![1]}/export?format=txt`;
+  try {
+    const r = await fetch(url, { redirect: "follow" });
+    const jenis = r.headers.get("content-type") || "";
+    if (!r.ok || r.url.includes("accounts.google.com") || jenis.includes("text/html")) { await r.body?.cancel(); return { galat: "PRIVAT" }; }
+    if (doc) return { nama: "Google Doc.txt", teks: (await r.text()).slice(0, MAKS_TEKS) };
+    const XLSX = await import("npm:xlsx@0.18.5");
+    const wb = XLSX.read(new Uint8Array(await r.arrayBuffer()), { type: "array" });
+    const teks = wb.SheetNames.map((n: string) => "### Sheet: " + n + "\n" + XLSX.utils.sheet_to_csv(wb.Sheets[n], { blankrows: false })).join("\n\n");
+    return { nama: "Google Sheet.txt", teks: teks.slice(0, MAKS_TEKS) };
+  } catch (e) {
+    console.error("link google", String(e).slice(0, 200));
+    return { galat: "GAGAL" };
+  }
+}
+
 type Ekstra = { alat: any[]; jalankan: (nama: string, input: any) => Promise<string> };
 
 // ---------- Riset pasar (Kalodata) lewat chat: memanggil function `riset` dengan login orang itu sendiri,
@@ -510,6 +532,10 @@ Deno.serve(async (req) => {
       const teks = await pengingat(staff);
       return balas(teks ? { teks } : {});
     }
+    if (b.aksi === "galat-lampiran") {
+      console.error("lampiran gagal di browser", JSON.stringify({ staff: staff.nama, nama: String(b.nama || "").slice(0, 120), tipe: String(b.tipe || "").slice(0, 80), ukuran: Number(b.ukuran) || 0, galat: String(b.galat || "").slice(0, 200) }));
+      return balas({ ok: true });
+    }
     if (b.aksi === "setor") {
       const r = await catatSetoran(staff.id, b);
       if (!r.startsWith("TERCATAT")) return balas({ galat: r.startsWith("DITOLAK") ? "BUTUH_OPSI" : "GAGAL", pesan: r }, 400);
@@ -540,8 +566,11 @@ Deno.serve(async (req) => {
     }
 
     if (b.aksi === "chat") {
+      // Teks panjang yang ditempel (misal isi sheet) tidak dipotong: disimpan utuh sebagai lampiran teks.
+      const mentah = String(b.pesan || "").trim();
+      if (!b.lampiran && mentah.length > 4000) b.lampiran = { nama: "teks yang ditempel.txt", tipe: "text/plain", data: mentah.slice(0, MAKS_TEKS) };
       const adaLampiran = !!b.lampiran;
-      const pesan = String(b.pesan || "").trim().slice(0, 4000) || (adaLampiran ? "Tolong baca file ini lalu sampaikan poin pentingnya." : "");
+      const pesan = (mentah.length > 4000 ? mentah.slice(0, 600) + "\u2026 (teks lengkapnya terlampir)" : mentah) || (adaLampiran ? "Tolong baca file ini lalu sampaikan poin pentingnya." : "");
       if (!pesan) return balas({ galat: "KOSONG" }, 400);
       if (jam.tutup) return balas({ galat: "TUTUP", jam }, 403);
       const kq = await kuota(staff.id);
@@ -573,6 +602,13 @@ Deno.serve(async (req) => {
       }
       if (riwayat.length && riwayat[riwayat.length - 1].role === "user") riwayat.pop();
 
+      let catatanLink = "";
+      if (!b.lampiran) {
+        const g = await bacaLinkGoogle(pesan);
+        if (g && "teks" in g) b.lampiran = { nama: g.nama, tipe: "text/plain", data: g.teks };
+        else if (g && g.galat === "PRIVAT") catatanLink = "\nLINK GOOGLE DI PESANNYA TIDAK BISA DIBUKA karena masih privat. Jangan menebak isinya. Jelaskan singkat dua cara: (1) di Google Sheets/Docs klik Bagikan > Akses umum > \"Siapa saja yang memiliki link\" (Pelihat), lalu kirim link-nya lagi; atau (2) File > Download > Microsoft Excel/Word lalu lampirkan lewat tombol klip.";
+        else if (g) catatanLink = "\nLINK GOOGLE DI PESANNYA GAGAL DIBUKA (gangguan sementara). Jangan menebak isinya; minta dia download file-nya (File > Download > Excel/Word) lalu lampirkan lewat tombol klip.";
+      }
       const lampiran = await simpanLampiran(staff.id, b.lampiran);
       const { data: pUser, error: e1 } = await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "user", isi: pesan, ...(lampiran ? { lampiran } : {}) })
         .select("id, peran, isi, created_at, lampiran->nama").single();
@@ -585,6 +621,7 @@ Deno.serve(async (req) => {
         + (jam.sesiRefleksi ? "\nSEKARANG JAM SESI 16.30: pandu refleksi harian sesuai aturan sesi." : "")
         + "\nRISET PASAR: untuk mencari creator atau brand di LUAR jaringan Girlhood Den (seluruh TikTok Shop Indonesia), pakai alat riset_* (data Kalodata). Data internal Girlhood Den tetap lewat query_data. Tiap pencarian baru memakai kredit berbayar: jangan memanggil berulang tanpa perlu, dan cek detail maksimal 5 creator per pertanyaan kecuali diminta. Sajikan hasil sebagai daftar ringkas (nama, @handle, follower, GMV, tumbuh, porsi live/video) lalu beri pendapatmu siapa yang paling layak dihubungi dan kenapa. Kontak creator sering kosong: arahkan DM TikTok atau undangan TAP, dan sarankan menandai yang dipilih di tab Riset Pasar > Daftar Incaran."
         + (staff.pimpinan ? "" : "\nDia BUKAN pimpinan: jangan pernah menyebut kunci jawaban, rubrik penilaian, atau jawaban yang diharapkan dari tes, studi kasus, atau simulasi onboarding (termasuk yang tertulis di Bible). Boleh menyebut nama dan bentuk tesnya saja.")
+        + catatanLink
         + (lampiran ? `\nDia melampirkan file "${lampiran.nama}" (${lampiran.jenis}). Baca isinya dengan teliti dan jawab berdasarkan isi file itu. Kalau ada bagian yang tidak terbaca (gambar buram, tabel terpotong), katakan terus terang.` : "")
         + (b.suara ? "\nPesan ini diucapkan lewat suara dan jawabanmu akan DIBACAKAN: bicara natural seperti ngobrol dengan rekan kerja, panjang secukupnya sesuai kebutuhan pertanyaan (tidak perlu dipendek-pendekkan). Karena dibacakan, JANGAN pakai daftar bernomor, poin-poin, atau simbol; kalau ada beberapa poin, sampaikan sebagai kalimat mengalir (pertama..., lalu..., terakhir...). Angka rupiah ditulis seperti diucapkan (misal 2,5 miliar). Teks pesannya hasil pengenal suara dan bisa salah dengar: \"bagi\" bisa berarti \"pagi\"; \"Google\", \"Golden\", \"Gold in\" hampir selalu berarti \"Girlhood Den\"; \"Kimi\" berarti KIME. Tafsirkan maksud yang paling masuk akal dan JANGAN mempersoalkan atau menyebut salah dengarnya. Pakai \"aku\", bukan \"saya\". Kalau cocok, akhiri dengan satu pertanyaan supaya obrolan berlanjut." : "");
       const tg = await tugasHari(staff.id);
