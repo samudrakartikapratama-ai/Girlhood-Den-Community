@@ -324,6 +324,25 @@ Deno.serve(async (req) => {
   const h = { ...cors(o), "content-type": "application/json" };
   const balas = (b: unknown, st = 200) => new Response(JSON.stringify(b), { status: st, headers: h });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(o) });
+
+  // Penjadwal sistem (cron tiap jam, kunci kantor_olah): nilai ulang tes & simulasi yang penilaiannya gagal
+  // (mis. API sempat error), supaya tidak ada hasil yang tertinggal kosong tanpa perlu klik "Nilai ulang".
+  const kunci = req.headers.get("x-kantor-kunci");
+  if (kunci) {
+    const { data: ok } = await db.rpc("kantor_cek_kunci_olah", { p_kunci: kunci });
+    if (ok !== true) return balas({ galat: "KUNCI" }, 403);
+    const { data: sims } = await db.from("aura_simulasi").select("id, skor").eq("status", "selesai");
+    const { data: tes } = await db.from("aura_tes_sesi").select("id, skor").eq("status", "selesai");
+    const simGagal = (sims || []).filter((x) => x.skor?.galat).map((x) => x.id);
+    const tesGagal = (tes || []).filter((x) => x.skor?.kasus?.galat).map((x) => x.id);
+    for (const id of simGagal) await selesaikanSim(id).catch((e) => console.error("nilai ulang sim", id, e));
+    for (const id of tesGagal) await selesaikan(id).catch((e) => console.error("nilai ulang tes", id, e));
+    const { data: sisaSim } = await db.from("aura_simulasi").select("id, skor").in("id", simGagal.length ? simGagal : ["00000000-0000-0000-0000-000000000000"]);
+    const { data: sisaTes } = await db.from("aura_tes_sesi").select("id, skor").in("id", tesGagal.length ? tesGagal : ["00000000-0000-0000-0000-000000000000"]);
+    return balas({ ok: true, sim: simGagal.length, tes: tesGagal.length,
+      masih_gagal: [...(sisaSim || []).filter((x) => x.skor?.galat), ...(sisaTes || []).filter((x) => x.skor?.kasus?.galat)].map((x) => x.id) });
+  }
+
   const staff = await staffDari(req);
   if (!staff) return balas({ galat: "BUKAN_INTERNAL" }, 401);
   let b: any = {};
