@@ -18,6 +18,7 @@ const VIDEO = [
   { no: 3, judul: "Peran, KPI, dan alatmu", isi: "Tiga divisi KOL, target, bonus, Aura, dan Kantor AI", berkas: "video-3" },
   { no: 4, judul: "Website sisi brand", isi: "Tur semua menu brand: approval, pengiriman, report VT, dan harta karun", berkas: "video-4" },
   { no: 5, judul: "Budaya kerja", isi: "Integritas, transparan, adil, fun, dan inisiatif", berkas: "video-5" },
+  { no: 6, judul: "Apa itu IP (tim KIME)", isi: "IP itu apa, kenapa KIME butuh IP, cara membuatnya, dan tugasmu per peran", berkas: "video-6" },
 ];
 const JAM = 6 * 3600;
 
