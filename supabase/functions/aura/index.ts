@@ -18,7 +18,21 @@ const GROQ_KEY = Deno.env.get("GROQ_API_KEY") || "";
 // kata-kata kita, supaya pendengaran tidak salah tangkap (misal "Girlhood Den" jadi "golden")
 const KOSAKATA = "Aura, Girlhood Den, Saturnine Media, skp, Gabriella, KIME, Hanasui, SKIN1004, OMG, Oh My Glam, Glad2Glow, Skintific, GMV, TAP, FastMoss, KOL, AE, GDLC, harta karun, creator, affiliate, sampel, SOW, live, VT, payday, Super Brand Day, product palette.";
 // kalimat yang sering "dikarang" Whisper saat hening
-const HALUSINASI = /^(terima kasih( telah menonton| sudah menonton)?|thank you( for watching)?|subtitle[s]? by.*|\.+)$/i;
+const HALUSINASI = /^(terima kasih( telah menonton| sudah menonton)?|thank you( for watching| so much)?|thanks|subtitle[s]? by.*|hmm+|uh+|um+|man|gah|back|bye|sersink|terima kasih banyak)?$/i;
+// Hasil pengenal suara yang bukan ucapan sungguhan (suara TV/podcast di latar, gumaman): dibuang sebelum sampai ke chat.
+function sampahSuara(teks: string): boolean {
+  const t = teks.replace(/[.,!?…"'\s]+$/g, "").replace(/^[.,!?…"'\s]+/g, "").trim();
+  if (!t || HALUSINASI.test(t) || t === KOSAKATA) return true;
+  const potong = t.split(/\s*,\s*/).filter(Boolean);
+  // daftar kata acak dipisah koma ("Sake 1, Semi, Saturan, Kira, TAP, ...") = bocoran daftar kosakata, bukan kalimat
+  if (potong.length >= 8 && potong.filter((x) => x.split(/\s+/).length <= 2).length / potong.length > 0.8) return true;
+  // kata yang sama diulang terus ("Video of the Video of the Video of the ...")
+  const kata = t.toLowerCase().split(/\s+/);
+  if (kata.length >= 6 && new Set(kata).size / kata.length < 0.4) return true;
+  const tiga: Record<string, number> = {};
+  for (let i = 0; i + 2 < kata.length; i++) { const k = kata.slice(i, i + 3).join(" "); if ((tiga[k] = (tiga[k] || 0) + 1) >= 3) return true; }
+  return false;
+}
 const ASAL = [/^https:\/\/(www\.)?girlhoodden\.com$/, /^http:\/\/localhost:8777$/];
 const cors = (o: string) => ({
   "access-control-allow-origin": ASAL.some((r) => r.test(o)) ? o : "https://girlhoodden.com",
@@ -222,13 +236,24 @@ async function bahanBriefing(staffId: string) {
   return { laporan_harian_terakhir: lap || null, hari_kerja_terakhir: tglLalu, yang_dia_ceritakan_ke_aura: obrolan, tugas_hari_itu: tugasLalu, tugas_hari_ini: await tugasHari(staffId), incaran_perlu_digerakkan: await incaranMendesak(staffId), hari_ini: hariIni };
 }
 // pengingat tanpa AI: muncul sekali di slot 11.00 dan 14.00, hanya kalau memang ada yang mendesak
+// slot "16": pengingat laporan harian (16.15–16.59), hanya kalau laporan hari ini belum tersimpan
 const SLOT_PENGINGAT = [11, 14];
 async function pengingat(staff: { id: string; nama: string }) {
   const w = sekarangWib();
-  if (!SLOT_PENGINGAT.includes(w.jam) || ["Sat", "Sun"].includes(w.hari)) return null;
+  if (["Sat", "Sun"].includes(w.hari)) return null;
+  const slotLaporan = w.jam === 16 && w.menit >= 15;
+  if (!SLOT_PENGINGAT.includes(w.jam) && !slotLaporan) return null;
   const slot = String(w.jam);
   const { data: ada } = await db.from("aura_pengingat").select("slot").eq("staff_id", staff.id).eq("tanggal", w.tanggal).eq("slot", slot).maybeSingle();
   if (ada) return null;
+  if (slotLaporan) {
+    const { data: lap } = await db.from("aura_laporan").select("tanggal").eq("staff_id", staff.id).eq("tanggal", w.tanggal).maybeSingle();
+    const teksLap = lap ? null : `Sudah jam 16.30, ${staff.nama}. Waktunya laporan harian: ceritakan kegiatanmu hari ini (siapa yang dihubungi, hasilnya, kendala, rencana besok). Nanti aku rangkum dan simpan sebagai laporan resmi.`;
+    const { error } = await db.from("aura_pengingat").insert({ staff_id: staff.id, tanggal: w.tanggal, slot, teks: teksLap });
+    if (error || !teksLap) return null;
+    await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: teksLap });
+    return teksLap;
+  }
   const belum = (await tugasHari(staff.id)).filter((x: any) => !x.dilapor_at);
   const inc = await incaranMendesak(staff.id);
   const baris: string[] = [];
@@ -347,6 +372,18 @@ async function jalankanRiset(jwt: string, nama: string, i: any): Promise<string>
   return JSON.stringify({ sumber: j.dari_cache ? "simpanan (gratis)" : "data baru Kalodata", diambil: j.diambil_at, periode, hasil: ringkas }).slice(0, 12000);
 }
 
+// Tandai blok terakhir pesan untuk di-cache: putaran alat berikutnya (dan pesan berikutnya dalam 5 menit)
+// tidak membayar penuh lagi untuk riwayat yang sama. Salinan, supaya pesan aslinya tidak berubah.
+function denganCache(pesan: any[]): any[] {
+  if (!pesan.length) return pesan;
+  const akhir = pesan[pesan.length - 1];
+  const isi = typeof akhir.content === "string" ? [{ type: "text", text: akhir.content }] : [...akhir.content];
+  const i = isi.length - 1;
+  if (i < 0) return pesan;
+  isi[i] = { ...isi[i], cache_control: { type: "ephemeral" } };
+  return [...pesan.slice(0, -1), { ...akhir, content: isi }];
+}
+
 async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string, maks = 1500, ekstra?: Ekstra): Promise<{ teks: string; masuk: number; keluar: number }> {
   const sistem = [
     { type: "text", text: PERSONA },
@@ -360,7 +397,7 @@ async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string,
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: maks, system: sistem, tools: [ALAT_DATA, ...(ekstra?.alat || [])], messages: pesan }),
+      body: JSON.stringify({ model: MODEL, max_tokens: maks, system: sistem, tools: [ALAT_DATA, ...(ekstra?.alat || [])], messages: denganCache(pesan) }),
     });
     const j = await r.json();
     if (!r.ok) throw new Error("Claude API " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
@@ -491,13 +528,15 @@ Deno.serve(async (req) => {
       f.append("model", "whisper-large-v3-turbo");
       f.append("language", "id");
       f.append("temperature", "0");
-      f.append("response_format", "json");
+      f.append("response_format", "verbose_json");
       f.append("prompt", KOSAKATA);
       const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { authorization: "Bearer " + GROQ_KEY }, body: f });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { console.error("groq", r.status, JSON.stringify(j).slice(0, 200)); return balas({ galat: r.status === 429 ? "PENUH" : "DENGAR" }, 502); }
-      const teks = String(j.text || "").trim();
-      return balas({ teks: HALUSINASI.test(teks) || teks === KOSAKATA ? "" : teks });
+      // Potongan yang menurut Whisper kemungkinan besar bukan ucapan (no_speech_prob tinggi / keyakinan rendah) tidak dipakai.
+      const seg = Array.isArray(j.segments) ? j.segments : null;
+      const teks = (seg ? seg.filter((x: any) => !(Number(x.no_speech_prob) > 0.6 || Number(x.avg_logprob) < -1 || Number(x.compression_ratio) > 2.4)).map((x: any) => String(x.text || "").trim()).join(" ") : String(j.text || "")).trim();
+      return balas({ teks: sampahSuara(teks) ? "" : teks });
     }
 
     if (b.aksi === "chat") {
@@ -542,6 +581,7 @@ Deno.serve(async (req) => {
 
       const w = sekarangWib();
       const dinamis = `Yang sedang bicara denganmu: ${staff.nama} (${staff.peran}). Sekarang ${w.hari} ${w.tanggal}, jam ${jam.jam} WIB.`
+        + "\nDATA DARI STAF SENDIRI: angka dan kejadian yang dia ceritakan atau tempel sendiri (laporan harian resmi, sheet outreach, hasil chat dengan creator, hasil koordinasi dengan AE) adalah laporannya dan sah dipakai. Jangan mencabutnya, jangan menyuruh mengabaikan, dan jangan menyebutnya tidak terbukti hanya karena tidak ada di database atau tidak ada di riwayat obrolan yang kamu lihat (riwayatmu terbatas beberapa pesan terakhir). Sebut sumbernya dengan jujur, misalnya \"menurut sheet outreach-mu\" atau \"dari laporanmu Jumat\". Koreksi hanya kalau data sistem jelas bertentangan, dan tunjukkan datanya."
         + (jam.sesiRefleksi ? "\nSEKARANG JAM SESI 16.30: pandu refleksi harian sesuai aturan sesi." : "")
         + "\nRISET PASAR: untuk mencari creator atau brand di LUAR jaringan Girlhood Den (seluruh TikTok Shop Indonesia), pakai alat riset_* (data Kalodata). Data internal Girlhood Den tetap lewat query_data. Tiap pencarian baru memakai kredit berbayar: jangan memanggil berulang tanpa perlu, dan cek detail maksimal 5 creator per pertanyaan kecuali diminta. Sajikan hasil sebagai daftar ringkas (nama, @handle, follower, GMV, tumbuh, porsi live/video) lalu beri pendapatmu siapa yang paling layak dihubungi dan kenapa. Kontak creator sering kosong: arahkan DM TikTok atau undangan TAP, dan sarankan menandai yang dipilih di tab Riset Pasar > Daftar Incaran."
         + (staff.pimpinan ? "" : "\nDia BUKAN pimpinan: jangan pernah menyebut kunci jawaban, rubrik penilaian, atau jawaban yang diharapkan dari tes, studi kasus, atau simulasi onboarding (termasuk yang tertulis di Bible). Boleh menyebut nama dan bentuk tesnya saja.")
