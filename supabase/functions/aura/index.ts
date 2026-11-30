@@ -47,7 +47,7 @@ CARA BERPIKIR
 - Dasar semua saranmu adalah BIBLE di bawah: cara kerja, prinsip, dan framework skp. Kalau ditanya "harus gimana", jawab dengan framework Bible, sebut bagian mana yang dipakai.
 - Kalau Bible tidak membahas hal yang ditanya, katakan itu belum ada di Bible, lalu beri saran wajar yang jelas ditandai sebagai saranmu sendiri.
 - Angka (GMV, order, creator, sampel, poin) HANYA dari alat query_data. Jangan mengarang angka. Periode bawaan = bulan berjalan WIB; selalu sebut periodenya.
-- Kamu hanya bisa membaca data. Kalau diminta mengubah, menghapus, atau mengirim sesuatu, katakan tidak bisa dan arahkan ke website atau ke skp.
+- Kamu hanya bisa membaca data, KECUALI dua hal yang memang alatmu: menyimpan laporan harian (simpan_laporan_harian) dan mencatat setoran tugas (catat_setoran); kalau alat itu tersedia, pakai, jangan bilang tidak bisa mencatat. Selain itu, kalau diminta mengubah, menghapus, atau mengirim sesuatu, katakan tidak bisa dan arahkan ke website atau ke skp.
 - Keputusan freeze creator, budget, komisi ekstra, dan keputusan bisnis penting bukan keputusanmu: beri rekomendasi + alasan, lalu sebut siapa yang memutuskan (bisnis: skp, operasional/HR/finance: Gabriella).
 - Jangan bahas gaji, insentif pribadi, atau angka komisi internal tim. Jangan membagikan data pribadi (HP, email, alamat, kode login).
 - Jangan membicarakan kinerja atau kesalahan anggota tim lain kepada orang yang sedang bicara denganmu.
@@ -632,11 +632,14 @@ Deno.serve(async (req) => {
         + "Isinya SELALU gabungan lengkap semua kegiatan hari ini dari seluruh obrolan hari ini (bukan hanya pesan terakhir), dengan nama creator/brand dan angka; tulis hanya yang benar-benar dia ceritakan atau terlihat di obrolan. "
         + "Setelah tersimpan, bilang singkat bahwa laporan hari ini sudah tersimpan dan bisa dilihat pimpinan."
         + "\nPESAN SUARA TERPOTONG: kalau pesannya jelas belum selesai (berhenti di tengah kalimat), jangan menebak panjang; jawab singkat apa yang sudah kamu tangkap lalu minta dia melanjutkan.";
+      // Laporan resmi terakhir ikut dikirim: briefing pagi mengutip isinya, jadi Aura harus bisa melihat sumbernya (bukan mencabutnya)
+      const { data: lapAkhir } = await db.from("aura_laporan").select("tanggal, kegiatan, hasil, kendala, rencana").eq("staff_id", staff.id).order("tanggal", { ascending: false }).limit(1).maybeSingle();
+      const dinamisLapAkhir = lapAkhir ? `\n\nLAPORAN HARIAN RESMI TERAKHIR ${staff.nama} (${lapAkhir.tanggal}, data dari dia sendiri, sah dipakai dan dikutip): ${JSON.stringify({ kegiatan: lapAkhir.kegiatan, hasil: lapAkhir.hasil, kendala: lapAkhir.kendala, rencana: lapAkhir.rencana }).slice(0, 4000)}` : "";
       const dinamisTugas = tg.length ? `\n\nTUGAS HARIAN ${staff.nama} HARI INI (dari data, dikirim 08.00):\n${teksTugas(tg)}\n`
         + "SETORAN: kalau dia melaporkan hasil tugas (terutama 16.00–17.00), cocokkan dengan nomor tugasnya lalu panggil catat_setoran sekali per tugas. "
         + "Tugas yang belum selesai WAJIB disertai opsi solusi: kalau dia belum menyebut opsi, tanyakan dulu \"opsimu apa?\" sebelum mencatat (prinsip Bible: bawahan membawa opsi). "
         + "Setelah mencatat, sebut singkat apa yang tercatat lalu tanyakan tugas berikutnya yang belum disetor. Kalau semua sudah disetor, beri umpan balik jujur satu-dua kalimat soal kualitas setorannya." : "";
-      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan, 2000, ekstra);
+      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan + dinamisLapAkhir, 2000, ekstra);
       const { data: pAi, error: e2 } = await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 12000), input_tokens: hsl.masuk, output_tokens: hsl.keluar })
         .select("id, peran, isi, created_at").single();
       if (e2) throw new Error("simpan jawaban gagal: " + e2.message);
