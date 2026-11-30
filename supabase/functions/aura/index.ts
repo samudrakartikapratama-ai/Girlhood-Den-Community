@@ -10,8 +10,12 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1, idle_timeout: 20 });
 const ANTHROPIC_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = "claude-sonnet-5-5"; // Aura = manajer & teman diskusi: butuh nalar lebih dalam dari karyawan AI lain (haiku)
-const MAKS_PUTARAN = 6;
+const MAKS_PUTARAN = 4; // hemat: maksimal 3 putaran query, putaran terakhir wajib menjawab
 const BATAS_GLOBAL = 400;
+// Model menulis blok "thinking" sebelum menjawab; batas lama (2000/800) sering habis untuk berpikir -> jawaban kosong/terpotong.
+// Token keluaran hanya dibayar sebanyak yang dipakai, jadi batas longgar tidak menambah biaya.
+const MAKS_JAWAB = 6000;
+const MAKS_SAPA = 3000;
 const AGENT = "aura";
 const JAM_TUTUP = 17;
 const GROQ_KEY = Deno.env.get("GROQ_API_KEY") || "";
@@ -47,7 +51,7 @@ CARA BERPIKIR
 - Dasar semua saranmu adalah BIBLE di bawah: cara kerja, prinsip, dan framework skp. Kalau ditanya "harus gimana", jawab dengan framework Bible, sebut bagian mana yang dipakai.
 - Kalau Bible tidak membahas hal yang ditanya, katakan itu belum ada di Bible, lalu beri saran wajar yang jelas ditandai sebagai saranmu sendiri.
 - Angka (GMV, order, creator, sampel, poin) HANYA dari alat query_data. Jangan mengarang angka. Periode bawaan = bulan berjalan WIB; selalu sebut periodenya.
-- Kamu hanya bisa membaca data, KECUALI dua hal yang memang alatmu: menyimpan laporan harian (simpan_laporan_harian) dan mencatat setoran tugas (catat_setoran); kalau alat itu tersedia, pakai, jangan bilang tidak bisa mencatat. Selain itu, kalau diminta mengubah, menghapus, atau mengirim sesuatu, katakan tidak bisa dan arahkan ke website atau ke skp.
+- Kamu hanya bisa membaca data, KECUALI yang memang alatmu: menyimpan catatan permanen (simpan_catatan), laporan harian (simpan_laporan_harian), dan setoran tugas (catat_setoran); kalau alat itu tersedia, pakai, jangan bilang tidak bisa mencatat. Selain itu, kalau diminta mengubah, menghapus, atau mengirim sesuatu, katakan tidak bisa dan arahkan ke website atau ke skp.
 - Keputusan freeze creator, budget, komisi ekstra, dan keputusan bisnis penting bukan keputusanmu: beri rekomendasi + alasan, lalu sebut siapa yang memutuskan (bisnis: skp, operasional/HR/finance: Gabriella).
 - Jangan bahas gaji, insentif pribadi, atau angka komisi internal tim. Jangan membagikan data pribadi (HP, email, alamat, kode login).
 - Jangan membicarakan kinerja atau kesalahan anggota tim lain kepada orang yang sedang bicara denganmu.
@@ -72,7 +76,8 @@ GAYA
 - Kalau pertanyaan tidak jelas, tanya balik satu kalimat.
 
 SESI 16.30–17.00 (Senin–Jumat, untuk AE/KOL/anak baru, bukan skp dan Gabriella)
-- Pandu refleksi satu pertanyaan per giliran: apa yang dikerjakan hari ini, apa yang berhasil dan gagal, kenapa, solusinya besok. Untuk KOL tanyakan juga berapa creator dikontak dan berapa yang menolak serta alasannya.
+- Pandu refleksi satu pertanyaan per giliran: apa yang dikerjakan hari ini, apa yang berhasil dan gagal, kenapa, solusinya besok. Untuk KOL tanyakan juga berapa creator dikontak dan berapa yang menolak serta alasannya. Untuk AE tanyakan juga progres endorse dan brand yang di-follow up.
+- Feedback DUA ARAH: setelah dia bercerita, beri umpan balik jujur sesuai posisinya (apa yang sudah bagus, apa yang kurang, dan satu langkah konkret besok yang paling berdampak ke target GMV tim), sebut prinsip Bible yang dipakai; lalu tanya balik pendapatnya: setuju atau tidak, dan apa yang dia butuhkan dari tim atau dari kamu. Boleh berpikir kritis dan tidak setuju dengan alasan.
 - Kalau jawabannya berulang/template tanpa progres, tegur sopan dan tanya apakah ada masalah pribadi atau pekerjaan yang bisa dibantu.`;
 
 const ALAT_DATA = {
@@ -91,7 +96,7 @@ async function ambilData(q: string): Promise<string> {
       return await tx.unsafe("select * from (" + bersih + ") as hasil limit 200");
     });
     const teks = JSON.stringify(rows);
-    return teks.length > 12000 ? teks.slice(0, 12000) + "…(terpotong)" : teks;
+    return teks.length > 8000 ? teks.slice(0, 8000) + "…(terpotong; pakai agregasi supaya ringkas)" : teks;
   } catch (e) {
     return "GALAT: " + String((e as Error)?.message || e).slice(0, 300);
   }
@@ -206,6 +211,37 @@ const ALAT_LAPORAN = {
   }, required: ["kegiatan"] },
 };
 
+// ---------- Catatan staf (kapan saja: harian, per jam, bahan meeting, ide GMV, data). Permanen: tabel menolak hapus/ubah. ----------
+const JENIS_CATATAN = ["harian", "meeting", "ide_gmv", "data", "lainnya"];
+async function simpanCatatan(staffId: string, p: any): Promise<string> {
+  const isi = String(p?.isi || "").trim();
+  if (isi.length < 3) return "GALAT: isi catatan kosong";
+  const jenis = JENIS_CATATAN.includes(p?.jenis) ? p.jenis : "lainnya";
+  const { error } = await db.from("aura_catatan").insert({ staff_id: staffId, jenis, isi: isi.slice(0, 8000) });
+  return error ? "GALAT: " + error.message : "TERSIMPAN catatan " + jenis;
+}
+async function cariCatatan(staff: { id: string; pimpinan: boolean }, p: any): Promise<string> {
+  const hari = Math.min(Math.max(Number(p?.hari) || 30, 1), 365);
+  let q = db.from("aura_catatan").select("jenis, isi, dibuat_at, internal_staff!inner(nama)").gte("dibuat_at", new Date(Date.now() - hari * 864e5).toISOString()).order("dibuat_at", { ascending: false }).limit(40);
+  if (!staff.pimpinan) q = q.eq("staff_id", staff.id);
+  else if (p?.nama) q = q.ilike("internal_staff.nama", String(p.nama));
+  if (JENIS_CATATAN.includes(p?.jenis)) q = q.eq("jenis", p.jenis);
+  if (p?.kata) q = q.ilike("isi", "%" + String(p.kata).replace(/[%_]/g, "") + "%");
+  const { data, error } = await q;
+  if (error) return "GALAT: " + error.message;
+  return JSON.stringify((data || []).map((x: any) => ({ oleh: x.internal_staff?.nama, jenis: x.jenis, waktu: x.dibuat_at, isi: String(x.isi).slice(0, 600) }))).slice(0, 8000);
+}
+const ALAT_CATATAN = {
+  name: "simpan_catatan",
+  description: "Simpan CATATAN permanen dari orang yang sedang bicara: apa pun yang ingin dia catat (progres per jam, hasil diskusi, bahan meeting, ide atau rekomendasi menaikkan GMV, data yang dia bagikan). Panggil saat dia minta dicatat, atau saat dia membagikan data/angka/hasil kerja yang penting untuk dipakai lagi (ringkas dengan nama dan angka).",
+  input_schema: { type: "object", properties: { isi: { type: "string" }, jenis: { type: "string", enum: JENIS_CATATAN } }, required: ["isi", "jenis"] },
+};
+const ALAT_CARI_CATATAN = {
+  name: "cari_catatan",
+  description: "Cari catatan permanen (aura_catatan). Staf hanya bisa melihat catatannya sendiri; pimpinan bisa semua staf (isi nama).",
+  input_schema: { type: "object", properties: { kata: { type: "string" }, jenis: { type: "string", enum: JENIS_CATATAN }, hari: { type: "integer", description: "berapa hari ke belakang, bawaan 30" }, nama: { type: "string", description: "khusus pimpinan: nama staf" } } },
+};
+
 // ---------- Asisten proaktif (briefing pagi + pengingat siang), hanya untuk staff di app_config.aura_briefing ----------
 async function pakaiBriefing(staffId: string) {
   const { data } = await db.from("app_config").select("value").eq("key", "aura_briefing").maybeSingle();
@@ -236,13 +272,13 @@ async function bahanBriefing(staffId: string) {
   return { laporan_harian_terakhir: lap || null, hari_kerja_terakhir: tglLalu, yang_dia_ceritakan_ke_aura: obrolan, tugas_hari_itu: tugasLalu, tugas_hari_ini: await tugasHari(staffId), incaran_perlu_digerakkan: await incaranMendesak(staffId), hari_ini: hariIni };
 }
 // pengingat tanpa AI: muncul sekali di slot 11.00 dan 14.00, hanya kalau memang ada yang mendesak
-// slot "16": pengingat laporan harian (16.15–16.59), hanya kalau laporan hari ini belum tersimpan
+// slot "16": pengingat laporan harian (16.30–16.59, semua staf kecuali pimpinan), hanya kalau laporan hari ini belum tersimpan
 const SLOT_PENGINGAT = [11, 14];
-async function pengingat(staff: { id: string; nama: string }) {
+async function pengingat(staff: { id: string; nama: string }, briefing: boolean) {
   const w = sekarangWib();
   if (["Sat", "Sun"].includes(w.hari)) return null;
-  const slotLaporan = w.jam === 16 && w.menit >= 15;
-  if (!SLOT_PENGINGAT.includes(w.jam) && !slotLaporan) return null;
+  const slotLaporan = w.jam === 16 && w.menit >= 30;
+  if (!slotLaporan && !(briefing && SLOT_PENGINGAT.includes(w.jam))) return null;
   const slot = String(w.jam);
   const { data: ada } = await db.from("aura_pengingat").select("slot").eq("staff_id", staff.id).eq("tanggal", w.tanggal).eq("slot", slot).maybeSingle();
   if (ada) return null;
@@ -419,7 +455,7 @@ async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string,
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: maks, system: sistem, tools: [ALAT_DATA, ...(ekstra?.alat || [])], messages: denganCache(pesan) }),
+      body: JSON.stringify({ model: MODEL, max_tokens: maks, system: sistem, tools: [ALAT_DATA, ...(ekstra?.alat || [])], ...(i === MAKS_PUTARAN - 1 ? { tool_choice: { type: "none" } } : {}), messages: denganCache(pesan) }),
     });
     const j = await r.json();
     if (!r.ok) throw new Error("Claude API " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
@@ -467,7 +503,7 @@ Deno.serve(async (req) => {
     if (b.aksi === "riwayat") {
       const { data } = await db.from("kantor_chat").select("id, peran, isi, created_at, lampiran->nama").eq("staff_id", staff.id).eq("agent", AGENT)
         .order("id", { ascending: false }).limit(30);
-      return balas({ pesan: (data || []).reverse(), kuota: await kuota(staff.id), jam, peran: staff.peran, dengarServer: !!GROQ_KEY, asisten: await pakaiBriefing(staff.id) });
+      return balas({ pesan: (data || []).reverse(), kuota: await kuota(staff.id), jam, peran: staff.peran, dengarServer: !!GROQ_KEY, asisten: await pakaiBriefing(staff.id), pengingatLaporan: !staff.pimpinan });
     }
 
     // Aura membuka percakapan: sekali sehari dibuat dari data (disimpan), sesudahnya sapaan singkat tanpa AI.
@@ -494,7 +530,7 @@ Deno.serve(async (req) => {
           + "1) sapa sesuai waktu; 2) ringkas apa yang dia kerjakan di hari kerja terakhir (utamakan laporan_harian_terakhir, lalu yang dia ceritakan dan tugasnya), termasuk yang belum beres dan rencana/tindak lanjut yang dia sendiri sebut (misal follow up creator setelah 2 hari: hitung apakah jatuhnya hari ini); "
           + "3) apa yang perlu dilakukan hari ini: tugas hari ini dan creator incaran yang perlu digerakkan (sebut @handle-nya); kalau tidak ada tugas resmi, usulkan 1-2 prioritas yang masuk akal dari kelanjutan kemarin; "
           + "4) tutup dengan SATU pertanyaan: mau mulai dari mana. Maksimal 6 kalimat, natural seperti ngobrol (jawaban bisa dibacakan), tanpa daftar dan simbol. Kalau bahannya kosong, sapa singkat dan tanya rencananya hari ini.";
-        const hb = await tanya("(Aura membuka percakapan)", [], dinamisB, 800);
+        const hb = await tanya("(Aura membuka percakapan)", [], dinamisB, MAKS_SAPA);
         await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hb.teks.slice(0, 4000), input_tokens: hb.masuk, output_tokens: hb.keluar });
         return balas({ teks: hb.teks, baru: true });
       }
@@ -502,7 +538,7 @@ Deno.serve(async (req) => {
       const dinamis = `Yang sedang bicara denganmu: ${staff.nama} (${staff.peran}). Sekarang ${w.hari} ${w.tanggal}, jam ${jam.jam} WIB.\n`
         + `Angka kemarin (sudah dihitung): ${JSON.stringify(kemarin)}\n`
         + "TUGAS: kamu yang MEMBUKA percakapan hari ini, jawabanmu akan DIBACAKAN. Sapa dia sesuai waktu (pagi/siang/sore), sampaikan hal paling penting dari angka kemarin dengan bahasa lisan beserta artinya (bukan cuma angka), lalu tutup dengan SATU pertanyaan untuknya (misal rencana atau fokus hari ini). Natural seperti ngobrol, tanpa daftar dan simbol.";
-      const hsl = await tanya("(Aura membuka percakapan)", [], dinamis, 800);
+      const hsl = await tanya("(Aura membuka percakapan)", [], dinamis, MAKS_SAPA);
       await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 4000), input_tokens: hsl.masuk, output_tokens: hsl.keluar });
       return balas({ teks: hsl.teks, baru: true });
     }
@@ -528,8 +564,8 @@ Deno.serve(async (req) => {
       return balas(out);
     }
     if (b.aksi === "pengingat") {
-      if (jam.tutup || !(await pakaiBriefing(staff.id))) return balas({});
-      const teks = await pengingat(staff);
+      if (jam.tutup || staff.pimpinan) return balas({});
+      const teks = await pengingat(staff, await pakaiBriefing(staff.id));
       return balas(teks ? { teks } : {});
     }
     if (b.aksi === "galat-lampiran") {
@@ -625,8 +661,9 @@ Deno.serve(async (req) => {
         + (lampiran ? `\nDia melampirkan file "${lampiran.nama}" (${lampiran.jenis}). Baca isinya dengan teliti dan jawab berdasarkan isi file itu. Kalau ada bagian yang tidak terbaca (gambar buram, tabel terpotong), katakan terus terang.` : "")
         + (b.suara ? "\nPesan ini diucapkan lewat suara dan jawabanmu akan DIBACAKAN: bicara natural seperti ngobrol dengan rekan kerja, panjang secukupnya sesuai kebutuhan pertanyaan (tidak perlu dipendek-pendekkan). Karena dibacakan, JANGAN pakai daftar bernomor, poin-poin, atau simbol; kalau ada beberapa poin, sampaikan sebagai kalimat mengalir (pertama..., lalu..., terakhir...). Angka rupiah ditulis seperti diucapkan (misal 2,5 miliar). Teks pesannya hasil pengenal suara dan bisa salah dengar: \"bagi\" bisa berarti \"pagi\"; \"Google\", \"Golden\", \"Gold in\" hampir selalu berarti \"Girlhood Den\"; \"Kimi\" berarti KIME. Tafsirkan maksud yang paling masuk akal dan JANGAN mempersoalkan atau menyebut salah dengarnya. Pakai \"aku\", bukan \"saya\". Kalau cocok, akhiri dengan satu pertanyaan supaya obrolan berlanjut." : "");
       const tg = await tugasHari(staff.id);
-      const ekstra: Ekstra = { alat: [...ALAT_RISET, ...(tg.length ? [ALAT_SETOR] : []), ...(staff.pimpinan ? [] : [ALAT_LAPORAN])],
-        jalankan: (n, input) => n === "catat_setoran" ? catatSetoran(staff.id, input) : n === "simpan_laporan_harian" ? simpanLaporan(staff.id, input) : jalankanRiset(jwt, n, input) };
+      const ekstra: Ekstra = { alat: [...ALAT_RISET, ALAT_CATATAN, ALAT_CARI_CATATAN, ...(tg.length ? [ALAT_SETOR] : []), ...(staff.pimpinan ? [] : [ALAT_LAPORAN])],
+        jalankan: (n, input) => n === "catat_setoran" ? catatSetoran(staff.id, input) : n === "simpan_laporan_harian" ? simpanLaporan(staff.id, input)
+          : n === "simpan_catatan" ? simpanCatatan(staff.id, input) : n === "cari_catatan" ? cariCatatan(staff, input) : jalankanRiset(jwt, n, input) };
       const dinamisLaporan = staff.pimpinan ? "" : "\n\nLAPORAN HARIAN RESMI: kamu BISA menyimpannya lewat alat simpan_laporan_harian (jangan bilang kamu tidak bisa mencatat). "
         + "Simpan atau perbarui laporan setiap kali dia minta merangkum kegiatannya, saat dia menceritakan kegiatan di jam 16.00\u201317.00, atau saat dia menambah/mengoreksi isi laporan. "
         + "Isinya SELALU gabungan lengkap semua kegiatan hari ini dari seluruh obrolan hari ini (bukan hanya pesan terakhir), dengan nama creator/brand dan angka; tulis hanya yang benar-benar dia ceritakan atau terlihat di obrolan. "
@@ -635,11 +672,23 @@ Deno.serve(async (req) => {
       // Laporan resmi terakhir ikut dikirim: briefing pagi mengutip isinya, jadi Aura harus bisa melihat sumbernya (bukan mencabutnya)
       const { data: lapAkhir } = await db.from("aura_laporan").select("tanggal, kegiatan, hasil, kendala, rencana").eq("staff_id", staff.id).order("tanggal", { ascending: false }).limit(1).maybeSingle();
       const dinamisLapAkhir = lapAkhir ? `\n\nLAPORAN HARIAN RESMI TERAKHIR ${staff.nama} (${lapAkhir.tanggal}, data dari dia sendiri, sah dipakai dan dikutip): ${JSON.stringify({ kegiatan: lapAkhir.kegiatan, hasil: lapAkhir.hasil, kendala: lapAkhir.kendala, rencana: lapAkhir.rencana }).slice(0, 4000)}` : "";
+      // Progres target bulan ini (0,3 detik) + catatan terakhir orang ini: ikut dikirim supaya rekomendasi selalu terhubung ke target, tanpa query tambahan
+      const [{ data: prog }, { data: cat }] = await Promise.all([
+        db.rpc("kantor_progres"),
+        db.from("aura_catatan").select("jenis, isi, dibuat_at").eq("staff_id", staff.id).order("dibuat_at", { ascending: false }).limit(10),
+      ]);
+      const ringkasTarget = ((prog as any)?.target || []).filter((t: any) => ["total_gmv", "ara_endorse"].includes(t.kunci))
+        .map((t: any) => ({ nama: t.nama, pemegang: t.pemegang, target: t.target, aktual: Math.round(t.aktual), proyeksi: t.proyeksi, persen: t.persen, perlu_per_hari: t.perlu_per_hari, status: t.status }));
+      const dinamisArah = `\n\nTARGET BULAN INI (sudah dihitung, data sampai ${(prog as any)?.data_sampai || "-"}, hari ke-${(prog as any)?.hari_jalan || "-"} dari ${(prog as any)?.hari_bulan || "-"}): ${JSON.stringify(ringkasTarget)}. `
+        + "Target tim KOL + AE: GMV minimal Rp2,5 M per bulan (berapa pun jumlah creator/order); AE tambahan endorse Rp50 jt per bulan. "
+        + "REKOMENDASI: setiap saran untuk menaikkan GMV harus (1) berdasar data (query, catatan, atau data yang dia bagikan), (2) sesuai posisinya (KOL top creator, KOL komunitas, AE), (3) menyebut perkiraan dampaknya ke kekurangan target, dan (4) jujur soal asumsi. Data yang dia bagikan disimpan dan dipakai, bukan diabaikan."
+        + "\nHEMAT QUERY: rencanakan dulu, gabungkan kebutuhan jadi 1-2 query beragregasi (group by, filter tanggal & creator_username), maksimal 3 query per pertanyaan; jangan ambil baris mentah; jangan query ulang angka target di atas."
+        + ((cat || []).length ? `\nCATATAN TERAKHIR ${staff.nama} (permanen): ${JSON.stringify((cat || []).map((x: any) => ({ jenis: x.jenis, waktu: x.dibuat_at, isi: String(x.isi).slice(0, 400) }))).slice(0, 3000)}` : "");
       const dinamisTugas = tg.length ? `\n\nTUGAS HARIAN ${staff.nama} HARI INI (dari data, dikirim 08.00):\n${teksTugas(tg)}\n`
         + "SETORAN: kalau dia melaporkan hasil tugas (terutama 16.00–17.00), cocokkan dengan nomor tugasnya lalu panggil catat_setoran sekali per tugas. "
         + "Tugas yang belum selesai WAJIB disertai opsi solusi: kalau dia belum menyebut opsi, tanyakan dulu \"opsimu apa?\" sebelum mencatat (prinsip Bible: bawahan membawa opsi). "
         + "Setelah mencatat, sebut singkat apa yang tercatat lalu tanyakan tugas berikutnya yang belum disetor. Kalau semua sudah disetor, beri umpan balik jujur satu-dua kalimat soal kualitas setorannya." : "";
-      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan + dinamisLapAkhir, 2000, ekstra);
+      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan + dinamisLapAkhir + dinamisArah, MAKS_JAWAB, ekstra);
       const { data: pAi, error: e2 } = await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 12000), input_tokens: hsl.masuk, output_tokens: hsl.keluar })
         .select("id, peran, isi, created_at").single();
       if (e2) throw new Error("simpan jawaban gagal: " + e2.message);

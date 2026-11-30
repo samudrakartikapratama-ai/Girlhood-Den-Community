@@ -350,7 +350,7 @@
     teksAura('Hai ' + cfg.nama + '. Tepuk 2× kalau mau ngobrol.');
   };
 
-  // ---------- asisten proaktif: briefing pagi tanpa ditanya + pengingat 11.00 & 14.00 ----------
+  // ---------- asisten proaktif: briefing pagi tanpa ditanya + pengingat 11.00, 14.00 & laporan 16.30 ----------
   function sampaikan(teks) {
     tambah('aura', teks);
     // di mode suara: teks tampil di orb, suara menyusul saat orb diketuk (browser tidak mengizinkan suara otomatis)
@@ -360,8 +360,8 @@
     }
   }
   let jedaPengingat = null;
-  async function mulaiAsisten() {
-    if (!sudahSapaHariIni) {
+  async function mulaiAsisten(sapa) {
+    if (sapa && !sudahSapaHariIni) {
       try { const j = await panggil({ aksi: 'sapa' }); sudahSapaHariIni = true; if (j.baru && !j.tutup) sampaikan(j.teks); } catch (e) {}
     }
     clearInterval(jedaPengingat);
@@ -396,7 +396,8 @@
       pakaiServerDengar = !!j.dengarServer;
       const hariIni = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
       sudahSapaHariIni = (j.pesan || []).some(p => new Date(p.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }) === hariIni);
-      if (j.asisten && !(j.jam && j.jam.tutup)) mulaiAsisten();
+      // briefing pagi hanya untuk yang diaktifkan; pengingat laporan 16.30 untuk semua staf (bukan pimpinan)
+      if ((j.asisten || j.pengingatLaporan) && !(j.jam && j.jam.tutup)) mulaiAsisten(!!j.asisten);
     } catch (e) { $('info-chat').textContent = 'Riwayat chat belum bisa dimuat.'; }
   };
 })();
