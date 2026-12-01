@@ -135,6 +135,13 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:14px;color:var(--ink)
 .pg .num{font-variant-numeric:tabular-nums;text-align:right}
 .pg small{display:block;color:var(--muted);font-size:12px}
 .pg .lbm{display:none}
+.pg .tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 7px;vertical-align:1px}
+.pg-rekap{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0 0 12px}
+.pg-rekap div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.pg-rekap b{display:block;font-size:14px}
+.pg-rekap span{display:block;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pg-pindah{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin:0 0 6px}
+.pg-pindah .fm-st{width:auto}
 @media (max-width:600px){.pg{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.pg.kepala{display:none}.pg .num{text-align:left;grid-column:1;font-size:12.5px;color:var(--muted)}.pg .pgs{grid-column:2;grid-row:1/span 3;align-self:center}.pg .lbm{display:inline}}
 .ubah{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 .ubah-j{font-size:14px;font-weight:600;margin:0 0 4px}
@@ -270,7 +277,15 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:14px;color:var(--ink)
   </section>
   <section class="card" id="pg" aria-labelledby="pg-judul">
     <h2 id="pg-judul">Pemegang creator</h2>
-    <p class="hint">Pilih siapa yang pegang tiap creator. Panduan: GMV Rp50 jt+ per bulan → <b>Caca</b>, di bawah itu → <b>Riche</b>. Penjualan creator masuk ke target orang yang memegangnya. Creator yang belum dipegang tidak masuk target siapa pun.</p>
+    <p class="hint">Semua creator terdaftar di Girlhood Den dan yang jualan lewat link Saturnine. Pilih siapa yang pegang tiap creator. Panduan: GMV Rp50 jt+ per bulan → top creator, di bawah itu → komunitas. Penjualan creator masuk ke target orang yang memegangnya. Pemegang juga yang bertanggung jawab kalau ada sampel macet atau keluhan.</p>
+    <div class="pg-rekap" id="pg-rekap" aria-live="polite"></div>
+    <div class="pg-pindah" id="pg-pindah" hidden>
+      <span>Handover: pindahkan semua creator</span>
+      <select id="pg-dari" class="fm-st" aria-label="Dari pemegang"></select>
+      <span>ke</span>
+      <select id="pg-ke" class="fm-st" aria-label="Ke pemegang"></select>
+      <button type="button" class="btn sek" id="pg-pindah-btn">Pindahkan</button>
+    </div>
     <div class="fm-bar">
       <div class="filters" id="pg-filter" role="group" aria-label="Filter pemegang"></div>
       <input id="pg-cari" class="rh-cari" type="search" placeholder="Cari @username" aria-label="Cari creator">
@@ -1082,41 +1097,69 @@ function langgananRh(){
     renderRh();
   }).subscribe();
 }
-/* ===== Pemegang creator: Caca / Riche pilih sendiri (manual), dipakai untuk progres target ===== */
-const PG = {list: [], filter: "belum", tampil: 60};
-const NAMA_PG = {caca: "Caca", riche: "Riche"};
+/* ===== Pemegang creator: pilihan dari tim aktif (Fitri top creator, Riche komunitas, dst.), dipakai untuk progres target ===== */
+const PG = {list: [], opsi: [], filter: "belum", tampil: 60};
+const namaPg = k => (PG.opsi.find(o => o.kunci === k) || {}).nama || k;
 async function muatPg(){
-  const { data, error } = await sb.rpc("kantor_pemegang_list");
-  if (error){ $("pg-list").replaceChildren(el("p","empty","Daftar belum bisa dimuat. Muat ulang halaman.")); return; }
-  PG.list = data || []; renderPg();
+  const [l, o] = await Promise.all([sb.rpc("kantor_pemegang_list"), sb.rpc("kantor_pemegang_opsi")]);
+  if (l.error || o.error){ $("pg-list").replaceChildren(el("p","empty","Daftar belum bisa dimuat. Muat ulang halaman.")); return; }
+  PG.list = l.data || []; PG.opsi = o.data || []; renderPg();
+}
+function isiPilihan(sel, daftar, kosong){
+  sel.replaceChildren();
+  if (kosong){ const o = document.createElement("option"); o.value = ""; o.textContent = kosong; sel.appendChild(o); }
+  for (const p of daftar){ const o = document.createElement("option"); o.value = p.kunci; o.textContent = p.nama + (p.aktif ? "" : " (sudah keluar)"); sel.appendChild(o); }
 }
 function renderPg(){
-  const hit = {semua: PG.list.length, belum: 0, caca: 0, riche: 0};
-  for (const c of PG.list) hit[c.p || "belum"]++;
-  $("pg-filter").replaceChildren(...[["belum","Belum dipegang"],["caca","Caca"],["riche","Riche"],["semua","Semua"]].map(([k, t]) => {
-    const b = el("button","chip", t + " (" + hit[k] + ")"); b.type = "button"; b.setAttribute("aria-pressed", String(PG.filter === k));
+  const aktif = PG.opsi.filter(p => p.aktif);
+  // rekap per orang: jumlah creator + GMV bulan ini dan bulan lalu
+  const rek = {};
+  for (const c of PG.list){ const k = c.p || "belum"; const x = rek[k] || (rek[k] = {n: 0, ini: 0, lalu: 0}); x.n++; x.ini += Number(c.ini) || 0; x.lalu += Number(c.lalu) || 0; }
+  const kotak = [...PG.opsi.filter(p => p.aktif || rek[p.kunci]).map(p => [p.kunci, p.nama + (p.aktif ? "" : " (sudah keluar)")]), ["belum", "Belum dipegang"]].map(([k, t]) => {
+    const x = rek[k] || {n: 0, ini: 0, lalu: 0}, d = el("div");
+    d.append(el("b", null, t), el("span", null, x.n + " creator"), el("span", null, "Bulan ini " + rp(x.ini)), el("span", null, "Bulan lalu " + rp(x.lalu)));
+    return d; });
+  $("pg-rekap").replaceChildren(...kotak);
+  // handover massal: khusus CEO/COO
+  const pimpinan = state.peran === "ceo" || state.peran === "coo";
+  $("pg-pindah").hidden = !pimpinan;
+  if (pimpinan){
+    const dari = $("pg-dari"), ke = $("pg-ke"), dv = dari.value, kv = ke.value;
+    isiPilihan(dari, PG.opsi.filter(p => rek[p.kunci]));
+    isiPilihan(ke, aktif);
+    if (dv) dari.value = dv; if (kv) ke.value = kv;
+  }
+  const hit = {semua: PG.list.length, belum: rek.belum ? rek.belum.n : 0, baru: PG.list.filter(c => c.baru).length};
+  const chip = [["belum","Belum dipegang"], ...PG.opsi.filter(p => rek[p.kunci]).map(p => [p.kunci, p.nama]), ["baru","Baru daftar"], ["semua","Semua"]];
+  $("pg-filter").replaceChildren(...chip.map(([k, t]) => {
+    const b = el("button","chip", t + " (" + (hit[k] ?? (rek[k] ? rek[k].n : 0)) + ")"); b.type = "button"; b.setAttribute("aria-pressed", String(PG.filter === k));
     b.onclick = () => { PG.filter = k; PG.tampil = 60; renderPg(); }; return b; }));
   const q = $("pg-cari").value.trim().toLowerCase().replace(/^@/, "");
-  const list = PG.list.filter(c => (PG.filter === "semua" || (c.p || "belum") === PG.filter) && (!q || c.u.includes(q)));
+  const cocok = c => PG.filter === "semua" || (PG.filter === "baru" ? c.baru : (c.p || "belum") === PG.filter);
+  const list = PG.list.filter(c => cocok(c) && (!q || c.u.includes(q) || String(c.nama || "").toLowerCase().includes(q)));
   const box = $("pg-list");
-  if (!PG.list.length){ box.replaceChildren(el("p","empty","Belum ada creator yang jualan bulan ini atau bulan lalu.")); return; }
+  if (!PG.list.length){ box.replaceChildren(el("p","empty","Belum ada creator terdaftar atau yang jualan.")); return; }
   if (!list.length){ box.replaceChildren(el("p","empty", PG.filter === "belum" && !q ? "Semua creator sudah ada pemegangnya." : "Tidak ada yang cocok.")); return; }
   const kepala = el("div","pg kepala"); [["Creator"],["GMV bulan ini","num"],["GMV bulan lalu","num"],["Pemegang"]].forEach(([t, c]) => kepala.appendChild(el("span", c || null, t)));
   box.replaceChildren(kepala);
   for (const c of list.slice(0, PG.tampil)){
     const r = el("div","pg");
     const nm = el("div"), a = el("a",null,"@" + c.u); a.href = "https://www.tiktok.com/@" + encodeURIComponent(c.u); a.target = "_blank"; a.rel = "noopener";
-    nm.appendChild(a); if (c.p && c.oleh) nm.appendChild(el("small",null,"diatur " + c.oleh));
+    nm.appendChild(a);
+    if (c.baru) nm.appendChild(el("span","tag","baru daftar"));
+    const ket = [c.nama, c.daftar ? null : "belum daftar di website", c.p && c.oleh ? "diatur " + c.oleh : null].filter(Boolean).join(" · ");
+    if (ket) nm.appendChild(el("small", null, ket));
     const st = document.createElement("select"); st.className = "fm-st"; st.setAttribute("aria-label", "Pemegang @" + c.u);
-    for (const [v, t] of [["", "— Belum"], ["caca", "Caca"], ["riche", "Riche"]]){ const o = document.createElement("option"); o.value = v; o.textContent = t; o.selected = (c.p || "") === v; st.appendChild(o); }
+    const pilihan = c.p && !aktif.some(p => p.kunci === c.p) ? [...aktif, ...PG.opsi.filter(p => p.kunci === c.p)] : aktif;
+    isiPilihan(st, pilihan, "— Belum"); st.value = c.p || "";
     st.onchange = async () => {
       st.disabled = true;
       const { error } = await sb.rpc("kantor_pemegang_set", {p_username: c.u, p_pemegang: st.value});
       st.disabled = false;
       if (error){ toast("Gagal menyimpan. Coba lagi."); st.value = c.p || ""; return; }
       c.p = st.value || null;
-      toast(st.value ? "@" + c.u + " dipegang " + NAMA_PG[st.value] : "@" + c.u + " dilepas");
-      renderPg(); muatPg();
+      toast(st.value ? "@" + c.u + " dipegang " + namaPg(st.value) : "@" + c.u + " dilepas");
+      renderPg();
     };
     const sw = el("div","pgs"); sw.appendChild(st);
     const gi = el("div","num"), gl = el("div","num");
@@ -1127,6 +1170,17 @@ function renderPg(){
   }
   if (list.length > PG.tampil){ const m = el("button","more","Tampilkan lebih banyak (" + (list.length - PG.tampil) + " lagi)"); m.type = "button"; m.onclick = () => { PG.tampil += 100; renderPg(); }; box.appendChild(m); }
 }
+$("pg-pindah-btn").addEventListener("click", async () => {
+  const dari = $("pg-dari").value, ke = $("pg-ke").value, n = PG.list.filter(c => c.p === dari).length;
+  if (!dari || !ke || dari === ke){ toast("Pilih dua orang yang berbeda."); return; }
+  if (!confirm("Pindahkan " + n + " creator dari " + namaPg(dari) + " ke " + namaPg(ke) + "?")) return;
+  const b = $("pg-pindah-btn"); b.disabled = true;
+  const { data, error } = await sb.rpc("kantor_pemegang_pindah", {p_dari: dari, p_ke: ke});
+  b.disabled = false;
+  if (error){ toast("Gagal memindahkan. Coba lagi."); return; }
+  toast(data + " creator sekarang dipegang " + namaPg(ke));
+  muatPg();
+});
 $("pg-cari").addEventListener("input", () => { PG.tampil = 60; renderPg(); });
 function mulaiNgobrol(){
   if (!NG.agent || !AG.some(a => a.id === NG.agent)) NG.agent = state.peran === "coo" ? "dante" : "gantara";
