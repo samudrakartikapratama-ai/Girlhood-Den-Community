@@ -135,7 +135,7 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:14px;color:var(--ink)
 .pg .num{font-variant-numeric:tabular-nums;text-align:right}
 .pg small{display:block;color:var(--muted);font-size:12px}
 .pg .lbm{display:none}
-.pg .tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 7px;vertical-align:1px}
+.pg .pg-baru{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:1px 7px;vertical-align:1px}
 .pg-rekap{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0 0 12px}
 .pg-rekap div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 .pg-rekap b{display:block;font-size:14px}
@@ -1146,7 +1146,7 @@ function renderPg(){
     const r = el("div","pg");
     const nm = el("div"), a = el("a",null,"@" + c.u); a.href = "https://www.tiktok.com/@" + encodeURIComponent(c.u); a.target = "_blank"; a.rel = "noopener";
     nm.appendChild(a);
-    if (c.baru) nm.appendChild(el("span","tag","baru daftar"));
+    if (c.baru) nm.appendChild(el("span","pg-baru","baru daftar"));
     const ket = [c.nama, c.daftar ? null : "belum daftar di website", c.p && c.oleh ? "diatur " + c.oleh : null].filter(Boolean).join(" · ");
     if (ket) nm.appendChild(el("small", null, ket));
     const st = document.createElement("select"); st.className = "fm-st"; st.setAttribute("aria-label", "Pemegang @" + c.u);
