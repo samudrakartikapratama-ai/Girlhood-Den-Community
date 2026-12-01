@@ -17,6 +17,13 @@ const BATAS_GLOBAL = 400;
 const MAKS_JAWAB = 6000;
 const MAKS_SAPA = 3000;
 const AGENT = "aura";
+// Ingatan: obrolan hari ini dibaca utuh (dibatasi panjangnya), lama dirangkum tiap malam ke aura_ingatan, arsip bisa dicari.
+const MODEL_INGATAN = "claude-haiku-5-5"; // merangkum itu tugas ringan: model murah cukup
+const RIWAYAT_MIN = 12; // minimal pesan terakhir yang selalu ikut (walau dari kemarin)
+const RIWAYAT_MAKS = 80; // batas jumlah pesan hari ini
+const RIWAYAT_HURUF = 60000; // batas panjang total riwayat (~15 ribu token), supaya biaya tidak meledak
+const INGATAN_HURUF = 16000; // batas keras (pengaman); ikut di-cache per orang, jadi murah dibaca ulang
+const INGATAN_PADATKAN = 12000; // di atas ini ingatan dipadatkan ulang
 const JAM_TUTUP = 17;
 const GROQ_KEY = Deno.env.get("GROQ_API_KEY") || "";
 // kata-kata kita, supaya pendengaran tidak salah tangkap (misal "Girlhood Den" jadi "golden")
@@ -242,6 +249,87 @@ const ALAT_CARI_CATATAN = {
   input_schema: { type: "object", properties: { kata: { type: "string" }, jenis: { type: "string", enum: JENIS_CATATAN }, hari: { type: "integer", description: "berapa hari ke belakang, bawaan 30" }, nama: { type: "string", description: "khusus pimpinan: nama staf" } } },
 };
 
+// ---------- Ingatan jangka panjang + arsip obrolan ----------
+async function ambilIngatan(staffId: string): Promise<string> {
+  const { data } = await db.from("aura_ingatan").select("isi, diperbarui_at").eq("staff_id", staffId).maybeSingle();
+  return data?.isi ? `INGATAN JANGKA PANJANG tentang dia (rangkuman semua obrolan lama, diperbarui tiap malam, terakhir ${String(data.diperbarui_at).slice(0, 10)}; pakai seperti ingatanmu sendiri, tanpa menyebut "rangkuman"):\n${data.isi}` : "";
+}
+async function cariObrolan(staff: { id: string; pimpinan: boolean }, p: any): Promise<string> {
+  let staffId = staff.id;
+  if (staff.pimpinan && p?.nama) {
+    const { data: s } = await db.from("internal_staff").select("id").ilike("nama", "%" + String(p.nama).replace(/[%_]/g, "") + "%").limit(1).maybeSingle();
+    if (!s) return "GALAT: staf tidak ditemukan";
+    staffId = s.id;
+  }
+  let q = db.from("kantor_chat").select("peran, isi, created_at").eq("staff_id", staffId).eq("agent", AGENT).order("id", { ascending: false }).limit(30);
+  const kata = String(p?.kata || "").replace(/[%_]/g, "").trim();
+  if (kata) q = q.ilike("isi", "%" + kata + "%");
+  if (p?.dari) q = q.gte("created_at", new Date(String(p.dari).slice(0, 10) + "T00:00:00+07:00").toISOString());
+  if (p?.sampai) q = q.lt("created_at", new Date(new Date(String(p.sampai).slice(0, 10) + "T00:00:00+07:00").getTime() + 864e5).toISOString());
+  const { data, error } = await q;
+  if (error) return "GALAT: " + error.message;
+  if (!data?.length) return "TIDAK ADA obrolan yang cocok";
+  // potong di sekitar kata yang dicari supaya ringkas
+  const cuplik = (t: string) => {
+    if (!kata) return t.slice(0, 700);
+    const i = t.toLowerCase().indexOf(kata.toLowerCase());
+    return (i > 300 ? "…" : "") + t.slice(Math.max(0, i - 300), i + 500);
+  };
+  return JSON.stringify(data.reverse().map((x: any) => ({ waktu: new Date(x.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), oleh: x.peran === "user" ? "dia" : "Aura", isi: cuplik(String(x.isi || "")) }))).slice(0, 9000);
+}
+const ALAT_CARI_OBROLAN = {
+  name: "cari_obrolan",
+  description: "Cari di ARSIP semua obrolan lama dengan orang ini (sejak awal, permanen). Pakai saat dia menyinggung hal lama yang tidak ada di obrolan hari ini atau di ingatanmu (misal \"yang minggu lalu\", nama creator/brand yang pernah dibahas). Isi kata kunci dan/atau rentang tanggal. Pimpinan boleh mencari obrolan staf lain lewat nama.",
+  input_schema: { type: "object", properties: { kata: { type: "string", description: "kata kunci, misal nama creator/brand" }, dari: { type: "string", description: "YYYY-MM-DD" }, sampai: { type: "string", description: "YYYY-MM-DD" }, nama: { type: "string", description: "khusus pimpinan: nama staf" } } },
+};
+async function panggilRangkum(perintah: string) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
+    // merangkum tidak perlu "berpikir": dimatikan supaya token tidak habis sebelum menulis
+    body: JSON.stringify({ model: MODEL_INGATAN, max_tokens: 12000, thinking: { type: "disabled" }, messages: [{ role: "user", content: perintah }] }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error("rangkum " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
+  const teks = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+  if (!teks || j.stop_reason === "max_tokens") throw new Error("rangkum kosong/terpotong (" + j.stop_reason + ")");
+  return { teks, masuk: (j.usage?.input_tokens || 0) + (j.usage?.cache_read_input_tokens || 0) + (j.usage?.cache_creation_input_tokens || 0), keluar: j.usage?.output_tokens || 0 };
+}
+// Rangkum obrolan baru seseorang ke ingatannya (dipanggil penjadwal malam). Per batch ~80 ribu huruf; berhenti kalau waktu hampir habis.
+async function rangkumStaff(staffId: string, nama: string, batasWaktu: number) {
+  const hasil = { nama, batch: 0, pesan: 0, masuk: 0, keluar: 0 };
+  while (Date.now() < batasWaktu) {
+    const { data: ing } = await db.from("aura_ingatan").select("isi, sampai_id").eq("staff_id", staffId).maybeSingle();
+    const dariId = Number(ing?.sampai_id || 0);
+    const { data: baris } = await db.from("kantor_chat").select("id, peran, isi, created_at, lampiran->nama").eq("staff_id", staffId).eq("agent", AGENT)
+      .gt("id", dariId).order("id").limit(300);
+    if (!baris?.length) break;
+    let teks = "", akhirId = dariId, n = 0;
+    for (const r of baris as any[]) {
+      const isi = String(r.isi || "").slice(0, 3000) + (r.nama ? ` [melampirkan file "${r.nama}"]` : "");
+      const baru = `[${new Date(r.created_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}] ${r.peran === "user" ? nama : "Aura"}: ${isi}\n`;
+      if (teks && teks.length + baru.length > 80000) break;
+      teks += baru; akhirId = r.id; n++;
+    }
+    const perintah = `Kamu menyusun INGATAN JANGKA PANJANG Aura (asisten internal Girlhood Den) tentang ${nama}. Ingatan ini dibaca Aura setiap kali ${nama} bicara, jadi harus membuat Aura "hafal" semua yang penting.\n\n`
+      + `INGATAN LAMA:\n${ing?.isi || "(belum ada)"}\n\nOBROLAN BARU:\n${teks}\n`
+      + `TUGAS: tulis ulang INGATAN versi baru = ingatan lama + hal penting dari obrolan baru. Simpan: pekerjaan/proyek yang sedang dia pegang dan statusnya; creator, brand, angka (GMV, komisi, jumlah), tanggal; masalah dan solusi yang dipilih; keputusan; janji dan tindak lanjut (dengan tanggal); permintaan dan arahan pimpinan; cara dia suka dibantu; data yang dia bagikan. `
+      + `JANGAN simpan aturan atau keterbatasan Aura/sistem (jam layanan, kuota, apa yang Aura bisa/tidak bisa): itu sudah diatur di tempat lain dan bisa berubah. Kalau fakta baru bertentangan dengan ingatan lama, pakai yang baru. `
+      + `Tulis dengan nama dan angka persis seperti di obrolan, jangan mengarang. Hal yang sudah selesai cukup satu baris singkat; buang basa-basi. Kelompokkan per topik dengan judul pendek, poin singkat, tanggal di depan poin. Bahasa Indonesia. Maksimal 8.000 huruf: kalau kepanjangan, ringkas hal lama yang sudah selesai dulu. Balas HANYA isi ingatannya.`;
+    let { teks: isiBaru, masuk, keluar } = await panggilRangkum(perintah);
+    // Ingatan terus bertambah: kalau sudah terlalu panjang, padatkan sekali (bukan dipotong, supaya hal terbaru tidak hilang)
+    if (isiBaru.length > INGATAN_PADATKAN) {
+      const p2 = await panggilRangkum(`Padatkan INGATAN berikut menjadi maksimal 8.000 huruf. Pertahankan semua nama, angka, tanggal, janji dan tindak lanjut yang masih berjalan; ringkas jadi satu baris hal-hal lama yang sudah selesai. Format sama. Balas HANYA isinya.\n\n${isiBaru}`);
+      isiBaru = p2.teks; masuk += p2.masuk; keluar += p2.keluar;
+    }
+    const { error } = await db.from("aura_ingatan").upsert({ staff_id: staffId, isi: isiBaru.slice(0, INGATAN_HURUF), sampai_id: akhirId, diperbarui_at: new Date().toISOString() });
+    if (error) throw new Error("simpan ingatan: " + error.message);
+    await db.from("aura_ingatan_log").insert({ staff_id: staffId, jumlah_pesan: n, token_masuk: masuk, token_keluar: keluar, model: MODEL_INGATAN });
+    hasil.batch++; hasil.pesan += n; hasil.masuk += masuk; hasil.keluar += keluar;
+  }
+  return hasil;
+}
+
 // ---------- Asisten proaktif (briefing pagi + pengingat siang), hanya untuk staff di app_config.aura_briefing ----------
 async function pakaiBriefing(staffId: string) {
   const { data } = await db.from("app_config").select("value").eq("key", "aura_briefing").maybeSingle();
@@ -442,11 +530,28 @@ function denganCache(pesan: any[]): any[] {
   return [...pesan.slice(0, -1), { ...akhir, content: isi }];
 }
 
-async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string, maks = 1500, ekstra?: Ekstra): Promise<{ teks: string; masuk: number; keluar: number }> {
+// API menolak lebih dari 4 titik cache. Sistem memakai 1-2 (skema, ingatan); di pesan disisakan yang paling akhir.
+function batasiCache(pesan: any[], jatah: number): any[] {
+  let sisa = jatah;
+  return [...pesan].reverse().map((m) => {
+    if (typeof m.content === "string") return m;
+    const isi = [...m.content].reverse().map((b: any) => {
+      if (!b?.cache_control) return b;
+      if (sisa > 0) { sisa--; return b; }
+      const { cache_control: _, ...tanpa } = b;
+      return tanpa;
+    }).reverse();
+    return { ...m, content: isi };
+  }).reverse();
+}
+
+async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string, maks = 1500, ekstra?: Ekstra, ingatan = ""): Promise<{ teks: string; masuk: number; keluar: number }> {
   const sistem = [
     { type: "text", text: PERSONA },
     { type: "text", text: "BIBLE GIRLHOOD DEN (dari skp)\n\n" + (await bible()) },
     { type: "text", text: SKEMA, cache_control: { type: "ephemeral" } },
+    // ingatan orang ini tetap sepanjang hari: di-cache sendiri sebelum bagian yang berubah tiap pesan
+    ...(ingatan ? [{ type: "text", text: ingatan, cache_control: { type: "ephemeral" } }] : []),
     { type: "text", text: dinamis },
   ];
   const pesan: any[] = [...riwayat, { role: "user", content: pesanBaru }];
@@ -455,7 +560,7 @@ async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string,
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: maks, system: sistem, tools: [ALAT_DATA, ...(ekstra?.alat || [])], ...(i === MAKS_PUTARAN - 1 ? { tool_choice: { type: "none" } } : {}), messages: denganCache(pesan) }),
+      body: JSON.stringify({ model: MODEL, max_tokens: maks, system: sistem, tools: [ALAT_DATA, ...(ekstra?.alat || [])], ...(i === MAKS_PUTARAN - 1 ? { tool_choice: { type: "none" } } : {}), messages: batasiCache(denganCache(pesan), 4 - sistem.filter((x: any) => x.cache_control).length) }),
     });
     const j = await r.json();
     if (!r.ok) throw new Error("Claude API " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
@@ -491,6 +596,24 @@ Deno.serve(async (req) => {
   const h = { ...cors(o), "content-type": "application/json" };
   const balas = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: h });
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(o) });
+
+  // Penjadwal malam (kunci kantor_olah): rangkum obrolan semua staf aktif ke ingatan jangka panjang
+  const kunci = req.headers.get("x-kantor-kunci");
+  if (kunci) {
+    const { data: ok } = await db.rpc("kantor_cek_kunci_olah", { p_kunci: kunci });
+    if (ok !== true) return balas({ galat: "KUNCI" }, 403);
+    const b = await req.json().catch(() => ({}));
+    if (b.aksi !== "rangkum") return balas({ galat: "AKSI" }, 400);
+    let q = db.from("internal_staff").select("id, nama").eq("is_active", true);
+    if (b.staff_id) q = q.eq("id", String(b.staff_id));
+    const { data: semua } = await q;
+    const batas = Date.now() + 60_000; // batch baru hanya dimulai kalau masih ada waktu (tiap batch ~50 detik)
+    const hasil = [];
+    for (const s of semua || []) {
+      try { hasil.push(await rangkumStaff(s.id, s.nama, batas)); } catch (e) { console.error("rangkum", s.nama, e); hasil.push({ nama: s.nama, galat: String((e as Error)?.message || e).slice(0, 200) }); }
+    }
+    return balas({ hasil });
+  }
 
   const staff = await staffDari(req);
   if (!staff) return balas({ galat: "BUKAN_INTERNAL" }, 401);
@@ -530,7 +653,7 @@ Deno.serve(async (req) => {
           + "1) sapa sesuai waktu; 2) ringkas apa yang dia kerjakan di hari kerja terakhir (utamakan laporan_harian_terakhir, lalu yang dia ceritakan dan tugasnya), termasuk yang belum beres dan rencana/tindak lanjut yang dia sendiri sebut (misal follow up creator setelah 2 hari: hitung apakah jatuhnya hari ini); "
           + "3) apa yang perlu dilakukan hari ini: tugas hari ini dan creator incaran yang perlu digerakkan (sebut @handle-nya); kalau tidak ada tugas resmi, usulkan 1-2 prioritas yang masuk akal dari kelanjutan kemarin; "
           + "4) tutup dengan SATU pertanyaan: mau mulai dari mana. Maksimal 6 kalimat, natural seperti ngobrol (jawaban bisa dibacakan), tanpa daftar dan simbol. Kalau bahannya kosong, sapa singkat dan tanya rencananya hari ini.";
-        const hb = await tanya("(Aura membuka percakapan)", [], dinamisB, MAKS_SAPA);
+        const hb = await tanya("(Aura membuka percakapan)", [], dinamisB, MAKS_SAPA, undefined, await ambilIngatan(staff.id));
         await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hb.teks.slice(0, 4000), input_tokens: hb.masuk, output_tokens: hb.keluar });
         return balas({ teks: hb.teks, baru: true });
       }
@@ -614,12 +737,23 @@ Deno.serve(async (req) => {
       const { count } = await db.from("kantor_chat").select("id", { count: "exact", head: true }).eq("peran", "user").gte("created_at", awalHariIso());
       if ((count || 0) > BATAS_GLOBAL) return balas({ galat: "PENUH" }, 429);
 
-      const { data: lalu } = await db.from("kantor_chat").select("peran, isi, lampiran").eq("staff_id", staff.id).eq("agent", AGENT)
-        .gte("created_at", new Date(Date.now() - 3 * 86400 * 1000).toISOString()).order("id", { ascending: false }).limit(12);
+      // Riwayat: SEMUA obrolan hari ini (minimal 12 pesan terakhir walau dari kemarin), dibatasi panjang totalnya.
+      // Yang lebih lama ada di ingatan jangka panjang (dirangkum tiap malam) dan bisa dicari lewat alat cari_obrolan.
+      const { data: lalu } = await db.from("kantor_chat").select("peran, isi, lampiran, created_at").eq("staff_id", staff.id).eq("agent", AGENT)
+        .gte("created_at", new Date(Date.now() - 3 * 86400 * 1000).toISOString()).order("id", { ascending: false }).limit(RIWAYAT_MAKS);
+      const awalHari = awalHariIso();
+      let huruf = 0;
+      const dipilih = [];
+      for (const [k, r] of (lalu || []).entries()) {
+        if (k >= RIWAYAT_MIN && new Date(r.created_at).toISOString() < awalHari) break;
+        huruf += String(r.isi || "").length;
+        if (k >= RIWAYAT_MIN && huruf > RIWAYAT_HURUF) break;
+        dipilih.push(r);
+      }
       // riwayat harus selang-seling user/assistant dan diawali user.
       // File terakhir yang dilampirkan ikut dikirim lagi supaya pertanyaan lanjutan tentang file itu tetap nyambung
       // (kecuali pesan ini membawa file baru); file yang lebih lama cukup disebut namanya.
-      const baris = (lalu || []).reverse();
+      const baris = dipilih.reverse();
       const iLampiran = adaLampiran ? -1 : baris.map((r) => adaFile(r.lampiran) && r.peran === "user").lastIndexOf(true);
       const riwayat: { role: string; content: any[] }[] = [];
       for (let k = 0; k < baris.length; k++) {
@@ -653,7 +787,8 @@ Deno.serve(async (req) => {
 
       const w = sekarangWib();
       const dinamis = `Yang sedang bicara denganmu: ${staff.nama} (${staff.peran}). Sekarang ${w.hari} ${w.tanggal}, jam ${jam.jam} WIB.`
-        + "\nDATA DARI STAF SENDIRI: angka dan kejadian yang dia ceritakan atau tempel sendiri (laporan harian resmi, sheet outreach, hasil chat dengan creator, hasil koordinasi dengan AE) adalah laporannya dan sah dipakai. Jangan mencabutnya, jangan menyuruh mengabaikan, dan jangan menyebutnya tidak terbukti hanya karena tidak ada di database atau tidak ada di riwayat obrolan yang kamu lihat (riwayatmu terbatas beberapa pesan terakhir). Sebut sumbernya dengan jujur, misalnya \"menurut sheet outreach-mu\" atau \"dari laporanmu Jumat\". Koreksi hanya kalau data sistem jelas bertentangan, dan tunjukkan datanya."
+        + "\nDATA DARI STAF SENDIRI: angka dan kejadian yang dia ceritakan atau tempel sendiri (laporan harian resmi, sheet outreach, hasil chat dengan creator, hasil koordinasi dengan AE) adalah laporannya dan sah dipakai. Jangan mencabutnya, jangan menyuruh mengabaikan, dan jangan menyebutnya tidak terbukti hanya karena tidak ada di database atau tidak ada di obrolan yang kamu lihat. Sebut sumbernya dengan jujur, misalnya \"menurut sheet outreach-mu\" atau \"dari laporanmu Jumat\". Koreksi hanya kalau data sistem jelas bertentangan, dan tunjukkan datanya."
+        + "\nINGATANMU: kamu melihat SEMUA obrolan hari ini, ditambah INGATAN JANGKA PANJANG (di atas) tentang semua obrolan lama dengannya. Kalau dia menyinggung hal lama yang detailnya tidak ada di situ, panggil cari_obrolan dulu (cari nama creator/brand atau rentang tanggal) sebelum menjawab; jangan menyuruhnya mengulang cerita dan jangan bilang kamu lupa sebelum mencari."
         + (jam.sesiRefleksi ? "\nSEKARANG JAM SESI 16.30: pandu refleksi harian sesuai aturan sesi." : "")
         + "\nRISET PASAR: untuk mencari creator atau brand di LUAR jaringan Girlhood Den (seluruh TikTok Shop Indonesia), pakai alat riset_* (data Kalodata). Data internal Girlhood Den tetap lewat query_data. Tiap pencarian baru memakai kredit berbayar: jangan memanggil berulang tanpa perlu, dan cek detail maksimal 5 creator per pertanyaan kecuali diminta. Sajikan hasil sebagai daftar ringkas (nama, @handle, follower, GMV, tumbuh, porsi live/video) lalu beri pendapatmu siapa yang paling layak dihubungi dan kenapa. Kontak creator sering kosong: arahkan DM TikTok atau undangan TAP, dan sarankan menandai yang dipilih di tab Riset Pasar > Daftar Incaran."
         + (staff.pimpinan ? "" : "\nDia BUKAN pimpinan: jangan pernah menyebut kunci jawaban, rubrik penilaian, atau jawaban yang diharapkan dari tes, studi kasus, atau simulasi onboarding (termasuk yang tertulis di Bible). Boleh menyebut nama dan bentuk tesnya saja.")
@@ -661,9 +796,9 @@ Deno.serve(async (req) => {
         + (lampiran ? `\nDia melampirkan file "${lampiran.nama}" (${lampiran.jenis}). Baca isinya dengan teliti dan jawab berdasarkan isi file itu. Kalau ada bagian yang tidak terbaca (gambar buram, tabel terpotong), katakan terus terang.` : "")
         + (b.suara ? "\nPesan ini diucapkan lewat suara dan jawabanmu akan DIBACAKAN: bicara natural seperti ngobrol dengan rekan kerja, panjang secukupnya sesuai kebutuhan pertanyaan (tidak perlu dipendek-pendekkan). Karena dibacakan, JANGAN pakai daftar bernomor, poin-poin, atau simbol; kalau ada beberapa poin, sampaikan sebagai kalimat mengalir (pertama..., lalu..., terakhir...). Angka rupiah ditulis seperti diucapkan (misal 2,5 miliar). Teks pesannya hasil pengenal suara dan bisa salah dengar: \"bagi\" bisa berarti \"pagi\"; \"Google\", \"Golden\", \"Gold in\" hampir selalu berarti \"Girlhood Den\"; \"Kimi\" berarti KIME. Tafsirkan maksud yang paling masuk akal dan JANGAN mempersoalkan atau menyebut salah dengarnya. Pakai \"aku\", bukan \"saya\". Kalau cocok, akhiri dengan satu pertanyaan supaya obrolan berlanjut." : "");
       const tg = await tugasHari(staff.id);
-      const ekstra: Ekstra = { alat: [...ALAT_RISET, ALAT_CATATAN, ALAT_CARI_CATATAN, ...(tg.length ? [ALAT_SETOR] : []), ...(staff.pimpinan ? [] : [ALAT_LAPORAN])],
+      const ekstra: Ekstra = { alat: [...ALAT_RISET, ALAT_CATATAN, ALAT_CARI_CATATAN, ALAT_CARI_OBROLAN, ...(tg.length ? [ALAT_SETOR] : []), ...(staff.pimpinan ? [] : [ALAT_LAPORAN])],
         jalankan: (n, input) => n === "catat_setoran" ? catatSetoran(staff.id, input) : n === "simpan_laporan_harian" ? simpanLaporan(staff.id, input)
-          : n === "simpan_catatan" ? simpanCatatan(staff.id, input) : n === "cari_catatan" ? cariCatatan(staff, input) : jalankanRiset(jwt, n, input) };
+          : n === "simpan_catatan" ? simpanCatatan(staff.id, input) : n === "cari_catatan" ? cariCatatan(staff, input) : n === "cari_obrolan" ? cariObrolan(staff, input) : jalankanRiset(jwt, n, input) };
       const dinamisLaporan = staff.pimpinan ? "" : "\n\nLAPORAN HARIAN RESMI: kamu BISA menyimpannya lewat alat simpan_laporan_harian (jangan bilang kamu tidak bisa mencatat). "
         + "Simpan atau perbarui laporan setiap kali dia minta merangkum kegiatannya, saat dia menceritakan kegiatan di jam 16.00\u201317.00, atau saat dia menambah/mengoreksi isi laporan. "
         + "Isinya SELALU gabungan lengkap semua kegiatan hari ini dari seluruh obrolan hari ini (bukan hanya pesan terakhir), dengan nama creator/brand dan angka; tulis hanya yang benar-benar dia ceritakan atau terlihat di obrolan. "
@@ -673,9 +808,10 @@ Deno.serve(async (req) => {
       const { data: lapAkhir } = await db.from("aura_laporan").select("tanggal, kegiatan, hasil, kendala, rencana").eq("staff_id", staff.id).order("tanggal", { ascending: false }).limit(1).maybeSingle();
       const dinamisLapAkhir = lapAkhir ? `\n\nLAPORAN HARIAN RESMI TERAKHIR ${staff.nama} (${lapAkhir.tanggal}, data dari dia sendiri, sah dipakai dan dikutip): ${JSON.stringify({ kegiatan: lapAkhir.kegiatan, hasil: lapAkhir.hasil, kendala: lapAkhir.kendala, rencana: lapAkhir.rencana }).slice(0, 4000)}` : "";
       // Progres target bulan ini (0,3 detik) + catatan terakhir orang ini: ikut dikirim supaya rekomendasi selalu terhubung ke target, tanpa query tambahan
-      const [{ data: prog }, { data: cat }] = await Promise.all([
+      const [{ data: prog }, { data: cat }, dinamisIngatan] = await Promise.all([
         db.rpc("kantor_progres"),
         db.from("aura_catatan").select("jenis, isi, dibuat_at").eq("staff_id", staff.id).order("dibuat_at", { ascending: false }).limit(10),
+        ambilIngatan(staff.id),
       ]);
       const ringkasTarget = ((prog as any)?.target || []).filter((t: any) => ["total_gmv", "ara_endorse"].includes(t.kunci))
         .map((t: any) => ({ nama: t.nama, pemegang: t.pemegang, target: t.target, aktual: Math.round(t.aktual), proyeksi: t.proyeksi, persen: t.persen, perlu_per_hari: t.perlu_per_hari, status: t.status }));
@@ -688,7 +824,7 @@ Deno.serve(async (req) => {
         + "SETORAN: kalau dia melaporkan hasil tugas (terutama 16.00–17.00), cocokkan dengan nomor tugasnya lalu panggil catat_setoran sekali per tugas. "
         + "Tugas yang belum selesai WAJIB disertai opsi solusi: kalau dia belum menyebut opsi, tanyakan dulu \"opsimu apa?\" sebelum mencatat (prinsip Bible: bawahan membawa opsi). "
         + "Setelah mencatat, sebut singkat apa yang tercatat lalu tanyakan tugas berikutnya yang belum disetor. Kalau semua sudah disetor, beri umpan balik jujur satu-dua kalimat soal kualitas setorannya." : "";
-      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan + dinamisLapAkhir + dinamisArah, MAKS_JAWAB, ekstra);
+      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan + dinamisLapAkhir + dinamisArah, MAKS_JAWAB, ekstra, dinamisIngatan);
       const { data: pAi, error: e2 } = await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 12000), input_tokens: hsl.masuk, output_tokens: hsl.keluar })
         .select("id, peran, isi, created_at").single();
       if (e2) throw new Error("simpan jawaban gagal: " + e2.message);
