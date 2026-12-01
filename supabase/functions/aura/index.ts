@@ -287,7 +287,7 @@ async function panggilRangkum(perintah: string) {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
     // merangkum tidak perlu "berpikir": dimatikan supaya token tidak habis sebelum menulis
-    body: JSON.stringify({ model: MODEL_INGATAN, max_tokens: 12000, thinking: { type: "disabled" }, messages: [{ role: "user", content: perintah }] }),
+    body: JSON.stringify({ model: MODEL_INGATAN, max_tokens: 32000, thinking: { type: "disabled" }, messages: [{ role: "user", content: perintah }] }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error("rangkum " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
@@ -335,6 +335,26 @@ async function pakaiBriefing(staffId: string) {
   const { data } = await db.from("app_config").select("value").eq("key", "aura_briefing").maybeSingle();
   try { return (JSON.parse(String(data?.value || "[]")) as string[]).includes(staffId); } catch { return false; }
 }
+// ---------- Kontak creator (WA/email): hanya staff di app_config.aura_akses_kontak (izin skp 1 Des 2026) ----------
+async function bolehKontak(staffId: string) {
+  const { data } = await db.from("app_config").select("value").eq("key", "aura_akses_kontak").maybeSingle();
+  try { return (JSON.parse(String(data?.value || "[]")) as string[]).includes(staffId); } catch { return false; }
+}
+async function kontakCreator(p: any): Promise<string> {
+  const un = String(p?.username || "").trim().replace(/^@/, "").toLowerCase();
+  if (!/^[a-z0-9._]{2,40}$/.test(un)) return "GALAT: username tidak valid";
+  const { data: c } = await db.from("kantor_creator_v").select("member_id, nama").eq("username", un).limit(1).maybeSingle();
+  const { data: m } = c ? await db.from("members").select("no_hp").eq("id", c.member_id).maybeSingle() : { data: null };
+  const { data: f } = await db.from("fastmoss_kontak").select("email, kontak_lain").ilike("username", un.replace(/_/g, "\\_")).limit(1).maybeSingle();
+  if (!m?.no_hp && !f) return `TIDAK ADA kontak untuk @${un} (belum daftar di website dan tidak ada di kontak FastMoss). Sarankan DM TikTok.`;
+  return JSON.stringify({ username: un, nama: c?.nama || null, wa_dari_website: m?.no_hp || null, email_fastmoss: f?.email || null, kontak_lain_fastmoss: f?.kontak_lain || null });
+}
+const ALAT_KONTAK = {
+  name: "kontak_creator",
+  description: "Ambil nomor WA (dari data pendaftaran website) dan email/kontak lain (dari FastMoss) satu creator lewat @username TikTok.",
+  input_schema: { type: "object", properties: { username: { type: "string", description: "tanpa @" } }, required: ["username"] },
+};
+
 const rentangHari = (tgl: string) => [new Date(tgl + "T00:00:00+07:00").toISOString(), new Date(new Date(tgl + "T00:00:00+07:00").getTime() + 864e5).toISOString()];
 // creator incaran milik orang ini yang perlu digerakkan: belum dihubungi >1 hari, atau sudah dihubungi tapi diam >3 hari
 async function incaranMendesak(staffId: string) {
@@ -796,9 +816,12 @@ Deno.serve(async (req) => {
         + (lampiran ? `\nDia melampirkan file "${lampiran.nama}" (${lampiran.jenis}). Baca isinya dengan teliti dan jawab berdasarkan isi file itu. Kalau ada bagian yang tidak terbaca (gambar buram, tabel terpotong), katakan terus terang.` : "")
         + (b.suara ? "\nPesan ini diucapkan lewat suara dan jawabanmu akan DIBACAKAN: bicara natural seperti ngobrol dengan rekan kerja, panjang secukupnya sesuai kebutuhan pertanyaan (tidak perlu dipendek-pendekkan). Karena dibacakan, JANGAN pakai daftar bernomor, poin-poin, atau simbol; kalau ada beberapa poin, sampaikan sebagai kalimat mengalir (pertama..., lalu..., terakhir...). Angka rupiah ditulis seperti diucapkan (misal 2,5 miliar). Teks pesannya hasil pengenal suara dan bisa salah dengar: \"bagi\" bisa berarti \"pagi\"; \"Google\", \"Golden\", \"Gold in\" hampir selalu berarti \"Girlhood Den\"; \"Kimi\" berarti KIME. Tafsirkan maksud yang paling masuk akal dan JANGAN mempersoalkan atau menyebut salah dengarnya. Pakai \"aku\", bukan \"saya\". Kalau cocok, akhiri dengan satu pertanyaan supaya obrolan berlanjut." : "");
       const tg = await tugasHari(staff.id);
-      const ekstra: Ekstra = { alat: [...ALAT_RISET, ALAT_CATATAN, ALAT_CARI_CATATAN, ALAT_CARI_OBROLAN, ...(tg.length ? [ALAT_SETOR] : []), ...(staff.pimpinan ? [] : [ALAT_LAPORAN])],
+      const kontak = await bolehKontak(staff.id);
+      const ekstra: Ekstra = { alat: [...ALAT_RISET, ALAT_CATATAN, ALAT_CARI_CATATAN, ALAT_CARI_OBROLAN, ...(tg.length ? [ALAT_SETOR] : []), ...(staff.pimpinan ? [] : [ALAT_LAPORAN]), ...(kontak ? [ALAT_KONTAK] : [])],
         jalankan: (n, input) => n === "catat_setoran" ? catatSetoran(staff.id, input) : n === "simpan_laporan_harian" ? simpanLaporan(staff.id, input)
-          : n === "simpan_catatan" ? simpanCatatan(staff.id, input) : n === "cari_catatan" ? cariCatatan(staff, input) : n === "cari_obrolan" ? cariObrolan(staff, input) : jalankanRiset(jwt, n, input) };
+          : n === "simpan_catatan" ? simpanCatatan(staff.id, input) : n === "cari_catatan" ? cariCatatan(staff, input) : n === "cari_obrolan" ? cariObrolan(staff, input)
+          : n === "kontak_creator" ? kontakCreator(input) : jalankanRiset(jwt, n, input) };
+      const dinamisKontak = kontak ? "\n\nKONTAK CREATOR: skp mengizinkan " + staff.nama + " melihat nomor WA dan email CREATOR. Kalau dia minta kontak creator, panggil kontak_creator lalu berikan apa adanya (sebut sumbernya: website atau FastMoss). Ini pengecualian aturan data pribadi khusus untuk kontak creator; alamat, kode login, dan data pribadi tim tetap tidak boleh dibagikan." : "";
       const dinamisLaporan = staff.pimpinan ? "" : "\n\nLAPORAN HARIAN RESMI: kamu BISA menyimpannya lewat alat simpan_laporan_harian (jangan bilang kamu tidak bisa mencatat). "
         + "Simpan atau perbarui laporan setiap kali dia minta merangkum kegiatannya, saat dia menceritakan kegiatan di jam 16.00\u201317.00, atau saat dia menambah/mengoreksi isi laporan. "
         + "Isinya SELALU gabungan lengkap semua kegiatan hari ini dari seluruh obrolan hari ini (bukan hanya pesan terakhir), dengan nama creator/brand dan angka; tulis hanya yang benar-benar dia ceritakan atau terlihat di obrolan. "
@@ -824,7 +847,7 @@ Deno.serve(async (req) => {
         + "SETORAN: kalau dia melaporkan hasil tugas (terutama 16.00–17.00), cocokkan dengan nomor tugasnya lalu panggil catat_setoran sekali per tugas. "
         + "Tugas yang belum selesai WAJIB disertai opsi solusi: kalau dia belum menyebut opsi, tanyakan dulu \"opsimu apa?\" sebelum mencatat (prinsip Bible: bawahan membawa opsi). "
         + "Setelah mencatat, sebut singkat apa yang tercatat lalu tanyakan tugas berikutnya yang belum disetor. Kalau semua sudah disetor, beri umpan balik jujur satu-dua kalimat soal kualitas setorannya." : "";
-      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan + dinamisLapAkhir + dinamisArah, MAKS_JAWAB, ekstra, dinamisIngatan);
+      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan + dinamisLapAkhir + dinamisArah + dinamisKontak, MAKS_JAWAB, ekstra, dinamisIngatan);
       const { data: pAi, error: e2 } = await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 12000), input_tokens: hsl.masuk, output_tokens: hsl.keluar })
         .select("id, peran, isi, created_at").single();
       if (e2) throw new Error("simpan jawaban gagal: " + e2.message);
