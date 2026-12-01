@@ -132,3 +132,6 @@ $$;
 -- Label target top creator: bukan nama orang lagi
 update public.kantor_target set nama = 'GMV top creator Rp50 jt+', pemegang = 'Tim top creator' where kunci = 'caca_gmv';
 update public.kantor_target set pemegang = 'Tim komunitas & AE' where kunci = 'komunitas_gmv';
+
+-- Check lama (hanya caca/riche) membuat simpan ke Fitri gagal; validasi sekarang di fungsi set/pindah
+alter table public.kantor_pemegang drop constraint if exists kantor_pemegang_pemegang_check;
