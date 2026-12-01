@@ -23,7 +23,6 @@ begin
   end if;
   return null;
 end $$;
-drop trigger if exists tap_produk_catat on public.tap_orders;
 create trigger tap_produk_catat after insert or update of product_id, product_name on public.tap_orders
   for each row execute function public.tap_produk_catat();
 
@@ -42,3 +41,8 @@ create index if not exists tap_orders_live_cover_idx on public.tap_orders (dibua
 insert into public.app_config (key, value)
 select 'aura_akses_kontak', json_build_array(id)::text from public.internal_staff where nama = 'Fitri' and is_active
 on conflict (key) do nothing;
+
+-- (4) Index penutup untuk query Aura rentang panjang (termasuk order_id & content_type), dibuat CONCURRENTLY di luar transaksi:
+-- create index concurrently if not exists tap_orders_aura_cover_idx on public.tap_orders (dibuat_at)
+--   include (creator_username, product_id, gmv, fully_return, order_id, content_type);
+-- Catatan: tap_orders_dibuat_cover_idx sekarang tercakup index ini (belum dihapus).
