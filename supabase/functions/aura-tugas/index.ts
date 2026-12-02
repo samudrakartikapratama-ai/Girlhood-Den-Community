@@ -3,6 +3,7 @@
 //  ingat  16.25 WIB  ingatkan yang belum setor
 //  rekap  17.00 WIB  rekap ke skp & Gabriella: siapa setor, tugas selesai, opsi, progres KPI
 //  senin  08.30 WIB  (Senin) daftar brand yang tidak merespons request sampel ke skp & AE
+//  sore   17.00 WIB  analisa laporan harian tim (hasil, kekurangan, rekomendasi, blind spot) ke skp & Gabriella; { uji: true, tanggal? } = hanya teks
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -110,6 +111,77 @@ async function penerimaPimpinan(): Promise<{ nama: string; open_id: string }[]> 
   return JSON.parse(String(data?.value || "[]"));
 }
 
+// ---------- Laporan sore (17.00): Aura mengolah laporan harian tim jadi analisa untuk skp & Gabriella (chat pribadi Lark) ----------
+const ANTHROPIC_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
+const MODEL = "claude-sonnet-5-5";
+
+async function bahanSore(tgl: string) {
+  const awal = new Date(tgl + "T00:00:00+07:00").toISOString();
+  const { data: cfg } = await db.from("app_config").select("value").in("key", ["kantor_ceo", "kantor_coo"]);
+  const pimpinan = new Set((cfg || []).map((c: any) => c.value).filter(Boolean));
+  const { data: org } = await db.from("aura_staff").select("staff_id, jalur, peran_kerja, internal_staff!inner(nama, is_active)").neq("jalur", "pimpinan");
+  const { data: prog } = await db.rpc("kantor_progres");
+  const tim = [];
+  for (const o of (org || []) as any[]) {
+    if (!o.internal_staff?.is_active || pimpinan.has(o.staff_id)) continue;
+    const [{ data: lap }, { data: tugas }, { data: chat }] = await Promise.all([
+      db.from("aura_laporan").select("kegiatan, hasil, kendala, rencana, diubah_at").eq("staff_id", o.staff_id).eq("tanggal", tgl).maybeSingle(),
+      db.from("aura_tugas").select("urut, judul, status, hasil, kendala, opsi, dilapor_at").eq("staff_id", o.staff_id).eq("tanggal", tgl).order("urut"),
+      db.from("kantor_chat").select("isi, created_at").eq("staff_id", o.staff_id).eq("agent", "aura").eq("peran", "user").gte("created_at", awal).order("id"),
+    ]);
+    tim.push({
+      nama: o.internal_staff.nama, peran: o.peran_kerja || o.jalur,
+      progres_bulan_ini: ((prog as any)?.per_orang || []).find((p: any) => p.nama === o.internal_staff.nama) || null,
+      laporan_harian: lap || "BELUM ADA LAPORAN HARIAN",
+      tugas_resmi: tugas || [],
+      jumlah_pesan_ke_aura: (chat || []).length,
+      cuplikan_pesan: (chat || []).slice(-15).map((c: any) => String(c.isi || "").slice(0, 300)),
+    });
+  }
+  const { data: bible } = await db.from("aura_bible").select("judul, isi").eq("aktif", true).order("urutan");
+  return { tgl, target: (prog as any)?.target || [], data_sampai: (prog as any)?.data_sampai, hari_jalan: (prog as any)?.hari_jalan, hari_bulan: (prog as any)?.hari_bulan, tim, bible: (bible || []).map((b: any) => `## ${b.judul}\n${b.isi}`).join("\n\n") };
+}
+
+async function tulisSore(bahan: any): Promise<string> {
+  const { bible, ...data } = bahan;
+  const perintah = `Kamu Aura, asisten internal Girlhood Den. Tulis LAPORAN SORE untuk skp (CEO) dan Bu Gabriella (COO), dikirim lewat chat pribadi Lark. Mereka sibuk: langsung ke isi, tanpa basa-basi, tanpa salam panjang.
+
+BIBLE (cara kerja skp, dasar penilaianmu):
+${bible}
+
+DATA HARI INI (${data.tgl}):
+${JSON.stringify(data).slice(0, 60000)}
+
+ISI LAPORAN (teks biasa, tanpa markdown/**, boleh baris baru dan tanda "-"):
+1. Satu kalimat pembuka: kondisi tim hari ini menurutmu.
+2. Per orang (yang punya laporan atau chat): 2–3 baris saja — apa hasil nyatanya (bukan menyalin kegiatan), apa yang kurang dibanding target bulan ini dan Bible, dan langkah tim untuk besok. Sebut @creator/brand dan angka hanya dari data.
+3. "Belum lapor": nama yang tidak punya laporan harian (kalau ada).
+4. "Blind spot": 1–3 hal penting yang tidak dibahas tim tapi terlihat dari data atau Bible (misal creator besar turun, sampel nyangkut, jalur yang jauh dari target).
+ATURAN: ini MURNI LAPORAN untuk dibaca, bukan minta keputusan: jangan ada bagian "perlu keputusan", jangan memberi opsi untuk dipilih skp/Gabriella, jangan bertanya ke mereka. jangan mengarang angka; kalau data tidak cukup, bilang tidak cukup (cukup sekali, jangan diulang-ulang). Nilai dengan jujur, termasuk kalau laporan cuma berisi kegiatan tanpa hasil. Kalau hari_jalan < 7, angka bulan berjalan, proyeksi, dan turun_separuh belum stabil: jangan jadikan kesimpulan atau blind spot. Maksimal 20 baris, kalimat pendek. Mulai langsung dengan "Aura · Laporan sore ${data.tgl}".`;
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 8000, messages: [{ role: "user", content: perintah }] }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error("Claude " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
+  const teks = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
+  if (!teks) throw new Error("laporan sore kosong (" + j.stop_reason + ")");
+  return teks;
+}
+
+// uji = true: hanya mengembalikan teks (tidak dikirim), untuk dicek dulu
+async function sore(uji = false, tanggal?: string) {
+  const tgl = uji && /^\d{4}-\d{2}-\d{2}$/.test(String(tanggal)) ? String(tanggal) : hariIni();
+  const bahan = await bahanSore(tgl);
+  if (!bahan.tim.some((t: any) => t.jumlah_pesan_ke_aura || typeof t.laporan_harian === "object" || t.tugas_resmi.length)) return ["tidak ada aktivitas tim hari ini"];
+  const teks = await tulisSore(bahan);
+  if (uji) return [teks];
+  const hasil: string[] = [];
+  for (const p of await penerimaPimpinan()) hasil.push(await kirim("sore", p.open_id, p.nama, teks));
+  return hasil;
+}
+
 async function rekap() {
   const tgl = hariIni(), bagian: string[] = [];
   for (const o of await orangAktif()) {
@@ -151,7 +223,7 @@ Deno.serve(async (req) => {
   const { data: ok } = kunci ? await db.rpc("kantor_cek_kunci_olah", { p_kunci: kunci }) : { data: false };
   if (ok !== true) return new Response("forbidden", { status: 403 });
   const b = await req.json().catch(() => ({}));
-  const kerja: Record<string, () => Promise<string[]>> = { pagi, ingat, rekap, senin };
+  const kerja: Record<string, () => Promise<string[]>> = { pagi, ingat, rekap, senin, sore: () => sore(b.uji === true, b.tanggal) };
   if (!kerja[b.jenis]) return new Response("bad", { status: 400 });
   try { return new Response(JSON.stringify({ ok: true, hasil: await kerja[b.jenis]() }), { headers: { "content-type": "application/json" } }); }
   catch (e) { console.error(b.jenis, e); return new Response(JSON.stringify({ ok: false, galat: String((e as Error)?.message || e) }), { status: 500 }); }
