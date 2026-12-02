@@ -20,8 +20,8 @@ as $function$
 $function$;
 -- (2) Hitungan creator_gmv_90h (hanya dipakai status FastMoss "terindikasi") tiap 6 jam, bukan tiap jam.
 select cron.alter_job(12, schedule := '7 */6 * * *');
--- (3) BELUM dijalankan (perlu konfirmasi skp di laptop): hapus index dobel / tidak terpakai.
--- drop index concurrently if exists public.tap_orders_live_cover_idx;   -- diganti tap_orders_live_ramping_idx
--- drop index concurrently if exists public.tap_orders_order_idx;        -- 0 kali dipakai sejak Juli
--- drop index concurrently if exists public.tap_orders_dibuat_idx;       -- sama persis dengan tap_orders_dibuat_at_idx
--- drop index concurrently if exists public.tap_orders_dibuat_cover_idx; -- tercakup tap_orders_aura_cover_idx
+-- (3) Dijalankan skp sendiri di SQL Editor 2 Des 2026: hapus index dobel / tidak terpakai (index tap_orders 173 MB -> 97 MB).
+drop index if exists public.tap_orders_live_cover_idx;   -- diganti tap_orders_live_ramping_idx
+drop index if exists public.tap_orders_order_idx;        -- 0 kali dipakai sejak Juli
+drop index if exists public.tap_orders_dibuat_idx;       -- sama persis dengan tap_orders_dibuat_at_idx
+drop index if exists public.tap_orders_dibuat_cover_idx; -- tercakup tap_orders_aura_cover_idx
