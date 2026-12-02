@@ -14,7 +14,11 @@ import { decode as decodeImage, Image } from "https://deno.land/x/imagescript@1.
 // halaman video publiknya (tiktok.com/@username/video/ID, field "cover") sebagai jalur kedua.
 
 const supabaseAdmin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-const SYNC_TOKEN = "ghd-thumb-sync-2026";
+// Token sinkronisasi dibaca dari tabel sistem_rahasia (bukan ditulis di kode), supaya bisa diganti tanpa deploy.
+async function ambilSyncToken(): Promise<string> {
+  const { data } = await supabaseAdmin.from("sistem_rahasia").select("nilai").eq("kunci", "sync_token").maybeSingle();
+  return data?.nilai || "";
+}
 const BUCKET = "vt-thumbs";
 const MAX_LIMIT = 60;
 const TIME_BUDGET_MS = 100000;
@@ -184,7 +188,8 @@ Deno.serve(async (req: Request) => {
 
   const url = new URL(req.url);
   const token = req.headers.get("x-sync-token") || url.searchParams.get("token") || "";
-  if (token !== SYNC_TOKEN) {
+  const SYNC_TOKEN = await ambilSyncToken();
+  if (!SYNC_TOKEN || token !== SYNC_TOKEN) {
     return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
       status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

@@ -32,7 +32,11 @@ const J = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, 
 //    dan username untuk tombol "Tonton live" (internal & creator; brand tetap aturan tampil_username).
 //    Jumlah pesanan hanya untuk internal, dan untuk brand atas produknya sendiri.
 const HARI = 30, MENIT_LIVE = 45, GRUP_LAIN = "lain", PER_BRAND = 8, CACHE_MS = 2 * 60000, CACHE_TABEL_MS = 15 * 60000;
-const SYNC_TOKEN = "ghd-thumb-sync-2026";
+// Token sinkronisasi dibaca dari tabel sistem_rahasia (bukan ditulis di kode), supaya bisa diganti tanpa deploy.
+async function tokenSinkronSah(req: Request): Promise<boolean> {
+  const { data } = await supabaseAdmin.from("sistem_rahasia").select("nilai").eq("kunci", "sync_token").maybeSingle();
+  return !!data?.nilai && req.headers.get("x-sync-token") === data.nilai;
+}
 
 async function semuaBaris(buat: () => any): Promise<any[]> {
   const hasil: any[] = [];
@@ -231,7 +235,7 @@ Deno.serve(async (req: Request) => {
     if (req.method === "POST") { try { body = await req.json(); } catch { body = {}; } }
     const url = new URL(req.url);
     if (body.segarkan === true) {
-      if (req.headers.get("x-sync-token") !== SYNC_TOKEN) return J({ error: "unauthorized" }, 401);
+      if (!(await tokenSinkronSah(req))) return J({ error: "unauthorized" }, 401);
       const b = await bangunUlang();
       return J({ ok: true, brand: b.brands.length, video: b.brands.reduce((n, x) => n + x.videos.length, 0), baris_live: b.peringkat.length });
     }
