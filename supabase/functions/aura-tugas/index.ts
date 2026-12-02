@@ -154,11 +154,10 @@ ${JSON.stringify(data).slice(0, 60000)}
 
 ISI LAPORAN (teks biasa, tanpa markdown/**, boleh baris baru dan tanda "-"):
 1. Satu kalimat pembuka: kondisi tim hari ini menurutmu.
-2. Per orang (yang punya laporan atau chat): 2–3 baris saja — apa hasil nyatanya (bukan menyalin kegiatan), apa yang kurang dibanding target bulan ini dan Bible, dan rekomendasimu untuk besok. Sebut @creator/brand dan angka hanya dari data.
+2. Per orang (yang punya laporan atau chat): 2–3 baris saja — apa hasil nyatanya (bukan menyalin kegiatan), apa yang kurang dibanding target bulan ini dan Bible, dan langkah tim untuk besok. Sebut @creator/brand dan angka hanya dari data.
 3. "Belum lapor": nama yang tidak punya laporan harian (kalau ada).
 4. "Blind spot": 1–3 hal penting yang tidak dibahas tim tapi terlihat dari data atau Bible (misal creator besar turun, sampel nyangkut, jalur yang jauh dari target).
-5. "Perlu keputusan": hanya kalau ada hal yang butuh skp/Gabriella, dengan 2 opsi singkat + risikonya.
-ATURAN: jangan mengarang angka; kalau data tidak cukup, bilang tidak cukup (cukup sekali, jangan diulang-ulang). Nilai dengan jujur, termasuk kalau laporan cuma berisi kegiatan tanpa hasil. Kalau hari_jalan < 7, angka bulan berjalan, proyeksi, dan turun_separuh belum stabil: jangan jadikan kesimpulan atau blind spot. Maksimal 20 baris, kalimat pendek. Mulai langsung dengan "Aura · Laporan sore ${data.tgl}".`;
+ATURAN: ini MURNI LAPORAN untuk dibaca, bukan minta keputusan: jangan ada bagian "perlu keputusan", jangan memberi opsi untuk dipilih skp/Gabriella, jangan bertanya ke mereka. jangan mengarang angka; kalau data tidak cukup, bilang tidak cukup (cukup sekali, jangan diulang-ulang). Nilai dengan jujur, termasuk kalau laporan cuma berisi kegiatan tanpa hasil. Kalau hari_jalan < 7, angka bulan berjalan, proyeksi, dan turun_separuh belum stabil: jangan jadikan kesimpulan atau blind spot. Maksimal 20 baris, kalimat pendek. Mulai langsung dengan "Aura · Laporan sore ${data.tgl}".`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
