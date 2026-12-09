@@ -1356,6 +1356,41 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
 .kh-aktif input{width:20px;height:20px}
 .kh-btns{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:16px}
 .kh-btns .btn{min-height:46px}
+/* Statistik TikTok (Login Kit) */
+.stt-hero{text-align:center;background:linear-gradient(160deg,#FFD6E7,#FBEAF0);border-radius:20px;padding:20px 16px;margin-bottom:12px}
+.stt-hero-ik{font-size:38px}
+.stt-hero b{display:block;font-family:'Baloo 2',inherit;font-size:19px;font-weight:800;color:var(--dark);margin-top:4px}
+.stt-hero span{display:block;font-size:13px;color:var(--dark);margin-top:6px;line-height:1.5}
+.stt-hero em{display:block;font-style:normal;font-size:11.5px;color:var(--gray-text);margin-top:6px}
+.stt-akses{background:#fff;border:1.5px solid var(--border);border-radius:16px;padding:12px 14px;font-size:12.5px;line-height:1.7;margin-bottom:12px}
+.stt-akses-j{font-weight:800;color:var(--dark);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.stt-hubung{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;background:#000;color:#fff;text-decoration:none;font-weight:800;font-size:15px}
+.stt-catatan{text-align:center;font-size:11.5px;color:var(--gray-text);margin-top:8px}
+.stt-galat{background:#FDE8EA;color:#8F1D2C;border-radius:12px;padding:10px 12px;font-size:12.5px;margin-bottom:10px}
+.stt-sb{display:inline-block;background:#FAEEDA;color:#854F0B;font-size:11px;font-weight:800;border-radius:99px;padding:3px 10px;margin-bottom:8px}
+.stt-profil{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.stt-ava{width:58px;height:58px;border-radius:50%;object-fit:cover;background:var(--pink-pale);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--pink)}
+.stt-profil b{display:block;font-family:'Baloo 2',inherit;font-size:18px;font-weight:800;color:var(--dark)}
+.stt-profil span{display:block;font-size:12px;color:var(--gray-text);margin-top:2px}
+.stt-stat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.stt-stat div{background:var(--pink-pale);border-radius:14px;padding:10px 4px;text-align:center}
+.stt-stat b{display:block;font-family:'Baloo 2',inherit;font-size:17px;font-weight:800;color:#4B1528}
+.stt-stat span{font-size:10.5px;font-weight:700;color:#993556}
+.stt-judul{display:flex;justify-content:space-between;align-items:center;font-weight:800;color:var(--dark);margin-bottom:8px}
+.stt-judul button{border:none;background:var(--pink-pale);color:var(--pink);border-radius:999px;padding:6px 12px;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit}
+.stt-vid{display:flex;gap:10px;align-items:center;background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:8px;margin-bottom:8px;text-decoration:none;color:inherit}
+.stt-vid img,.stt-vid-k{width:54px;height:72px;border-radius:10px;object-fit:cover;background:var(--pink-pale);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px}
+.stt-vid div{min-width:0;flex:1}
+.stt-vid b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;font-weight:800;color:var(--dark)}
+.stt-vid em{display:block;font-style:normal;font-size:11px;color:var(--gray-text);margin-top:2px}
+.stt-vid span{display:block;font-size:11.5px;font-weight:700;color:#4B1528;margin-top:4px}
+.stt-putus{width:100%;min-height:44px;margin-top:10px;border:1.5px solid var(--border);background:#fff;border-radius:12px;font-weight:800;color:var(--gray-text);cursor:pointer;font-family:inherit}
+.stt-profil span.stt-ava,.stt-vid span.stt-vid-k{display:flex;align-items:center;justify-content:center;margin:0;font-size:24px;color:inherit}
+.stt-ok{background:#E1F5EE;color:#085041;border-radius:12px;padding:10px 12px;font-size:12.5px;font-weight:700;margin-bottom:10px}
+.stt-tunggu{text-align:center;background:var(--pink-pale);border-radius:20px;padding:22px 16px}
+.stt-tunggu b{display:block;font-family:'Baloo 2',inherit;font-size:17px;font-weight:800;color:var(--dark);margin-top:4px}
+.stt-tunggu span{display:block;font-size:12.5px;color:var(--dark);margin-top:6px;line-height:1.5}
+.stt-tunggu button{margin-top:12px;border:none;background:#fff;color:var(--pink);border-radius:999px;padding:9px 16px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -1435,6 +1470,7 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
     <div class="icon-card" id="ic-notif-creator" onclick="openModal('m-c7'); loadNotificationsCreator();"><img class="icon-img-custom" src="https://raw.githubusercontent.com/samudrakartikapratama-ai/Girlhood-Den-Community/main/assets/icons/notifikasi.png" alt="Notifikasi"><div class="icon-label">Notifikasi</div></div>
     <div class="icon-card" id="ic-poin-creator" onclick="openModal('m-c8'); loadPoinCreator(); loadTierCreator();"><div class="icon-emoji">⭐</div><div class="icon-label">Poin</div></div>
     <div class="icon-card" id="ic-gmv-dash" onclick="handleGmvDashClick()"><div class="icon-emoji">📈</div><div class="icon-label">Dashboard GMV</div><div style="position:absolute;top:-7px;left:-7px;background:#17577F;color:#fff;font-size:9px;font-weight:800;padding:3px 7px;border-radius:999px;box-shadow:0 2px 6px rgba(74,43,71,.3)">Diamond+</div><div id="ic-gmv-dash-lock" style="display:none;position:absolute;top:6px;right:6px;background:rgba(74,43,71,.85);color:#fff;font-size:12px;width:20px;height:20px;border-radius:50%;align-items:center;justify-content:center">🔒</div></div>
+    <div class="icon-card" id="ic-statistik-tt" onclick="bukaStatistikTT()"><div class="icon-emoji">📊</div><div class="icon-label">Statistik TikTok</div></div>
     <div class="icon-card" onclick="openModal('m-c9'); loadPapanSkor('gmv');"><div class="icon-emoji">🏆</div><div class="icon-label">Papan Skor</div></div>
     <div class="icon-card" id="ic-gdlc-tim" style="display:none" onclick="gdlcBukaTimSaya()"><div class="icon-emoji">👑</div><div class="icon-label">Tim Saya</div></div>
   </div>
@@ -1557,6 +1593,11 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
   <div class="freeze-banner">👋 <b>Hai, Member Girlhood Den!</b><br>Kalau masih ada VT/Live yang belum kamu report ke tim kami, semua menu di sistem ini bakal di-freeze dulu ya. Yuk selesaikan dulu produk yang kamu pegang — makin banyak konten yang kamu buat, makin besar peluang kamu dapetin GMV! 🚀✨</div>
   <div class="card"><div class="card-title">Cara Kerja (4 Langkah)</div><div class="card-sub">1. Daftar Member (sekali, sebelum masuk) → 2. Pilih Campaign & Request Sample → 3. Cek Status → 4. Report VT</div></div>
   <button class="btn btn-primary" style="margin-top:12px;width:100%" onclick="closeModal('m-c1'); openTutorial2('creator');">▶ Lihat Tutorial Lengkap</button>
+</div></div>
+
+<div class="modal-bg" id="m-c-stt"><div class="modal-box"><button class="modal-close" title="Kembali" onclick="closeModal('m-c-stt')">‹ ✕</button>
+  <div class="modal-title">📊 Statistik TikTok</div>
+  <div id="stt-isi"><div class="card-sub">Memuat...</div></div>
 </div></div>
 
 <div class="modal-bg" id="m-c-tiktok"><div class="modal-box"><button class="modal-close" title="Kembali" onclick="closeModal('m-c-tiktok')">‹ ✕</button>
@@ -6512,70 +6553,133 @@ function buildTiktokVideoInsightsAuthUrl(memberId){
   return 'https://www.tiktok.com/v2/auth/authorize/?' + params.toString();
 }
 
-async function loadCreatorTiktokVideoInsightsStatus(){
-  const wrap = document.getElementById('creator-tiktok-vi-status');
-  const videosWrap = document.getElementById('creator-tiktok-vi-videos');
-  if(!wrap) return;
-  wrap.innerHTML = '<div class="card-sub">Memuat status...</div>';
-  videosWrap.innerHTML = '';
-  const memberId = currentSession.memberId;
-  const { data, error } = await db.from('creator_tiktok_video_insights_authorizations')
-    .select('display_name, avatar_url, updated_at')
-    .eq('member_id', memberId)
-    .order('updated_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const authUrl = buildTiktokVideoInsightsAuthUrl(memberId);
-
-  if(error || !data){
-    wrap.innerHTML =
-      '<a href="' + authUrl + '" target="_blank" class="btn btn-primary" style="display:block;text-align:center;text-decoration:none">Hubungkan buat Video Insights</a>';
+// ===== Statistik TikTok (Login Kit: user.info.basic, user.info.stats, video.list) =====
+function sttAngka(n){ if(n === null || n === undefined) return '–'; n = Number(n); return n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' jt' : n >= 1e4 ? (n / 1e3).toFixed(1).replace('.', ',') + ' rb' : n.toLocaleString('id-ID'); }
+async function sttPanggil(action){
+  const auth = await getInternalAuthHeader();
+  const r = await fetch(SUPABASE_URL + '/functions/v1/creator-fetch-video-insights', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': auth }, body: JSON.stringify({ action: action }) });
+  return r.json();
+}
+function bukaStatistikTT(){ openModal('m-c-stt'); sttMuat(); }
+async function sttMuat(){
+  const el = document.getElementById('stt-isi');
+  const psn = window._sttPesan; window._sttPesan = null;
+  const ban = psn ? '<div class="' + (psn.ok ? 'stt-ok' : 'stt-galat') + '">' + (psn.ok ? '✅ ' : '⚠️ ') + escHtml(psn.teks) + '</div>' : '';
+  el.innerHTML = '<div class="card-sub">Memuat...</div>';
+  let st;
+  try { st = await sttPanggil('status'); } catch(e){ el.innerHTML = '<div class="card-sub">Gagal memuat. Coba lagi.</div>'; return; }
+  if(!st.valid){ el.innerHTML = '<div class="card-sub">' + escHtml(st.error || 'Gagal memuat.') + '</div>'; return; }
+  if(!st.terhubung){ el.innerHTML = ban + sttIntro(); return; }
+  el.innerHTML = '<div class="card-sub">Mengambil statistik dari TikTok...</div>';
+  const j = await sttPanggil('muat');
+  if(!j.valid){ el.innerHTML = '<div class="stt-galat">' + escHtml(j.error || 'Gagal memuat.') + '</div>' + sttTombolHubung('Hubungkan ulang'); return; }
+  el.innerHTML = ban + sttTampil(j);
+}
+function sttTombolHubung(teks){
+  return '<a class="stt-hubung" href="' + buildTiktokVideoInsightsAuthUrl(currentSession.memberId) + '" onclick="return sttHubungkan(this)"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5 2.6 2.6 0 0 1 0-5.2c.27 0 .53.04.78.12V9.65a5.7 5.7 0 0 0-.78-.05 5.7 5.7 0 1 0 5.68 5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3a4.3 4.3 0 0 1-3.24-1.48z"/></svg>' + teks + '</a>';
+}
+// Izin TikTok dibuka di jendela terpisah supaya halaman Girlhood Den (dan sesi login creator) tetap terbuka.
+// Penanda "w:" di state membuat server mengembalikan jendela itu dengan &jendela=1; jendela itu menitipkan hasilnya
+// lewat localStorage (tetap jalan walau TikTok memutus hubungan antarjendela), lalu menutup diri.
+function sttHubungkan(a){
+  const u = new URL(a.href);
+  u.searchParams.set('state', 'w:' + (u.searchParams.get('state') || ''));
+  const w = window.open(u.toString(), 'tt_auth', 'width=520,height=760');
+  if(!w) return true; // popup diblokir: lanjut di tab yang sama
+  try { localStorage.removeItem('gd_tt_auth'); } catch(e){}
+  window._sttPesan = null;
+  // Pengaman: selama menunggu, cek ke server tiap 3 detik apakah koneksi baru sudah tersimpan.
+  sttSelesaiTunggu();
+  const mulai = Date.now();
+  window._sttTunggu = setInterval(async function(){
+    if(Date.now() - mulai > 5 * 60 * 1000){ sttSelesaiTunggu(); return; }
+    try {
+      const st = await sttPanggil('status');
+      if(st && st.valid && st.terhubung && st.diperbarui && new Date(st.diperbarui).getTime() >= mulai - 5000){
+        sttSelesaiTunggu();
+        try { localStorage.removeItem('gd_tt_auth'); } catch(e){}
+        window._sttPesan = { ok: true, teks: 'Akun TikTok berhasil terhubung.' };
+        openModal('m-c-stt'); sttMuat();
+      }
+    } catch(e){}
+  }, 3000);
+  const el = document.getElementById('stt-isi');
+  if(el) el.innerHTML = '<div class="stt-tunggu"><div class="stt-hero-ik">⏳</div><b>Menunggu persetujuan di jendela TikTok</b><span>Login dan setujui izinnya di jendela yang baru terbuka. Halaman ini akan memperbarui sendiri.</span><button type="button" onclick="sttMuat()">Sudah selesai? Muat ulang</button></div>';
+  return false;
+}
+function sttSelesaiTunggu(){ if(window._sttTunggu){ clearInterval(window._sttTunggu); window._sttTunggu = null; } }
+function sttTerimaHasil(raw){
+  let h = null; try { h = JSON.parse(raw || 'null'); } catch(e){}
+  if(!h || Date.now() - (h.t || 0) > 10 * 60 * 1000) return;
+  try { localStorage.removeItem('gd_tt_auth'); } catch(e){}
+  window._sttPesan = h.tt === 'ok' ? { ok: true, teks: 'Akun TikTok berhasil terhubung.' } : { ok: false, teks: h.pesan || 'Gagal menghubungkan akun TikTok.' };
+  if(document.getElementById('m-c-stt') && typeof currentSession !== 'undefined' && currentSession.memberId){ sttSelesaiTunggu(); openModal('m-c-stt'); sttMuat(); }
+}
+window.addEventListener('storage', function(e){ if(e.key === 'gd_tt_auth' && e.newValue) sttTerimaHasil(e.newValue); });
+function sttIntro(){
+  return '<div class="stt-hero"><div class="stt-hero-ik">📊</div><b>Lihat performa akun & videomu</b><span>Hubungkan akun TikTok-mu sendiri untuk melihat followers, total likes, dan statistik setiap video langsung di Girlhood Den.</span><em>Connect your own TikTok account to see your profile and video statistics.</em></div>'
+    + '<div class="stt-akses"><div class="stt-akses-j">Yang kami lihat</div>'
+    + '<div>👤 Profil dasar: nama dan foto profil</div><div>📈 Statistik akun: followers, following, total likes, jumlah video</div><div>🎬 Video publikmu: judul, cover, views, likes, komentar, share</div>'
+    + '<div class="stt-akses-j" style="margin-top:10px">Yang tidak kami lakukan</div>'
+    + '<div>🚫 Tidak posting, tidak mengubah, dan tidak menghapus apa pun di akunmu</div><div>🔓 Izin bisa kamu putuskan kapan saja dari halaman ini</div></div>'
+    + sttTombolHubung('Hubungkan dengan TikTok')
+    + '<div class="stt-catatan">Opsional. Kamu akan diarahkan ke halaman login resmi TikTok.</div>';
+}
+function sttTampil(j){
+  const p = j.profil || {};
+  const ava = p.avatar_url ? '<img src="' + escHtml(p.avatar_url) + '" alt="" class="stt-ava">' : '<span class="stt-ava">👤</span>';
+  let html = (j.sandbox ? '<div class="stt-sb">MODE SANDBOX</div>' : '')
+    + '<div class="stt-profil">' + ava + '<div><b>' + escHtml(p.display_name || 'Akun TikTok') + (p.verified ? ' ✔️' : '') + '</b>' + (p.bio ? '<span>' + escHtml(p.bio) + '</span>' : '') + '</div></div>'
+    + '<div class="stt-stat">'
+    + '<div><b>' + sttAngka(p.followers) + '</b><span>Followers</span></div>'
+    + '<div><b>' + sttAngka(p.following) + '</b><span>Following</span></div>'
+    + '<div><b>' + sttAngka(p.likes) + '</b><span>Total likes</span></div>'
+    + '<div><b>' + sttAngka(p.videos) + '</b><span>Video</span></div></div>'
+    + '<div class="stt-judul">Video terbaru <button type="button" onclick="sttMuat()">🔄 Perbarui</button></div>';
+  const v = j.videos || [];
+  if(!v.length) html += '<div class="card-sub">Belum ada video publik di akun ini.</div>';
+  else html += v.map(function(x){
+    return '<a class="stt-vid" href="' + escHtml(x.link || '#') + '" target="_blank" rel="noopener">'
+      + (x.cover ? '<img src="' + escHtml(x.cover) + '" alt="" loading="lazy">' : '<span class="stt-vid-k">🎬</span>')
+      + '<div><b>' + escHtml(x.title || 'Video TikTok') + '</b>' + (x.dibuat ? '<em>' + new Date(x.dibuat).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' }) + '</em>' : '')
+      + '<span>👁️ ' + sttAngka(x.views) + ' · ❤️ ' + sttAngka(x.likes) + ' · 💬 ' + sttAngka(x.comments) + ' · ↗️ ' + sttAngka(x.shares) + '</span></div></a>';
+  }).join('');
+  html += '<button type="button" class="stt-putus" onclick="sttPutus()">Putuskan koneksi TikTok</button>';
+  return html;
+}
+async function sttPutus(){
+  if(!confirm('Putuskan koneksi akun TikTok? Statistik tidak akan tampil lagi sampai kamu hubungkan ulang.')) return;
+  const j = await sttPanggil('putus');
+  if(!j.valid){ alert(j.error || 'Gagal memutuskan koneksi.'); return; }
+  showToast('Koneksi TikTok diputuskan'); sttMuat();
+}
+// Setelah kembali dari halaman izin TikTok (?statistik=1), buka statistiknya otomatis begitu creator sudah masuk.
+(function(){
+  const q = new URLSearchParams(location.search);
+  if(q.get('statistik') !== '1') return;
+  const tt = q.get('tt');
+  // Dibuka sebagai jendela izin: titipkan hasil untuk halaman utama, lalu tutup jendela ini.
+  if(q.get('jendela') === '1'){
+    try { localStorage.setItem('gd_tt_auth', JSON.stringify({ tt: tt, pesan: q.get('pesan') || '', t: Date.now() })); } catch(e){}
+    const selesai = function(){
+      document.body.innerHTML = '<div style="font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px;text-align:center;background:#FFF0F6"><div><div style="font-size:42px">' + (tt === 'ok' ? '✅' : '⚠️') + '</div><h2 style="color:#4A2B47;margin:8px 0">' + (tt === 'ok' ? 'Akun TikTok terhubung' : 'Belum terhubung') + '</h2><p style="color:#4A2B47">Jendela ini akan tertutup. Kalau tidak, tutup saja dan kembali ke Girlhood Den.</p></div></div>';
+      setTimeout(function(){ window.close(); }, 600);
+    };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', selesai); else selesai();
+    window._sttJendelaIzin = true;
     return;
   }
-
-  wrap.innerHTML =
-    '<div style="background:var(--teal-light);border-radius:14px;padding:14px;margin-bottom:10px">'
-    + '<div style="font-weight:700;color:var(--dark);margin-bottom:4px">✅ Terhubung</div>'
-    + '<div class="card-sub" style="margin:0">Akun: ' + (data.display_name || '-') + '</div>'
-    + '</div>'
-    + '<div style="display:flex;gap:8px">'
-    + '<button class="btn btn-outline btn-sm" style="flex:1" onclick="loadCreatorTiktokVideos()">🔄 Muat Statistik Video</button>'
-    + '<a href="' + authUrl + '" target="_blank" class="btn btn-outline btn-sm" style="flex:1;text-align:center;text-decoration:none">Ganti Akun</a>'
-    + '</div>';
-}
-
-async function loadCreatorTiktokVideos(){
-  const videosWrap = document.getElementById('creator-tiktok-vi-videos');
-  videosWrap.innerHTML = '<div class="card-sub">Memuat video terbaru...</div>';
-  try{
-    const resp = await fetch('https://ovfwbjeotrhkzjaxpuwq.supabase.co/functions/v1/creator-fetch-video-insights', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ member_id: currentSession.memberId })
-    });
-    const json = await resp.json();
-    if(!resp.ok || json.error){
-      videosWrap.innerHTML = '<div class="card-sub" style="color:var(--pink)">' + (json.error || 'Gagal memuat video.') + '</div>';
-      return;
-    }
-    const videos = json.videos || [];
-    if(videos.length === 0){
-      videosWrap.innerHTML = '<div class="card-sub">Belum ada video publik yang terdeteksi di akun TikTok kamu.</div>';
-      return;
-    }
-    videosWrap.innerHTML = videos.map(function(v){
-      return '<div style="display:flex;gap:10px;align-items:center;background:var(--gray);border-radius:12px;padding:8px 10px;margin-bottom:8px">'
-        + (v.cover_image_url ? '<img src="' + v.cover_image_url + '" style="width:44px;height:44px;border-radius:8px;object-fit:cover;flex-shrink:0">' : '<div style="width:44px;height:44px;border-radius:8px;background:var(--gray-mid);flex-shrink:0"></div>')
-        + '<div style="flex:1;min-width:0">'
-        + '<div style="font-size:12px;font-weight:600;color:var(--dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (v.title || 'Video TikTok') + '</div>'
-        + '<div style="font-size:11px;color:var(--gray-text)">👁️ ' + (v.view_count||0).toLocaleString('id-ID') + ' · ❤️ ' + (v.like_count||0).toLocaleString('id-ID') + ' · 💬 ' + (v.comment_count||0).toLocaleString('id-ID') + '</div>'
-        + '</div></div>';
-    }).join('');
-  }catch(e){
-    videosWrap.innerHTML = '<div class="card-sub" style="color:var(--pink)">Gagal memuat: ' + String(e) + '</div>';
-  }
-}
+  window._sttPesan = tt === 'ok' ? { ok: true, teks: 'Akun TikTok berhasil terhubung.' } : tt === 'gagal' ? { ok: false, teks: q.get('pesan') || 'Gagal menghubungkan akun TikTok.' } : null;
+  let coba = 0;
+  const t = setInterval(function(){
+    coba++;
+    if(typeof currentSession !== 'undefined' && currentSession.memberId && document.getElementById('m-c-stt')){
+      clearInterval(t);
+      try { history.replaceState(null, '', location.pathname + (q.get('vi_sandbox') === '1' ? '?vi_sandbox=1' : '')); } catch(e){}
+      bukaStatistikTT();
+    } else if(coba > 120){ clearInterval(t); }
+  }, 500);
+})();
 
 // Link otorisasi CREATOR (bukan seller). Link seller bikin creator nyasar ke halaman toko Tokopedia.
 
