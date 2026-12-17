@@ -10,6 +10,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1, idle_timeout: 20 });
 const ANTHROPIC_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = "claude-sonnet-5-5"; // Aura = manajer & teman diskusi: butuh nalar lebih dalam dari karyawan AI lain (haiku)
+const MODEL_HEMAT = "claude-haiku-5-5"; // tim TAP: pekerjaan rutin (angka, daftar, pengingat) cukup model murah
 const MAKS_PUTARAN = 3; // hemat: maksimal 2 putaran query, putaran ke-3 wajib menjawab (tiap putaran mengirim ulang semua bahan)
 const BATAS_GLOBAL = 400;
 // Model menulis blok "thinking" sebelum menjawab; batas lama (2000/800) sering habis untuk berpikir -> jawaban kosong/terpotong.
@@ -139,9 +140,23 @@ async function staffDari(req: Request) {
   if (!s || !(await sesiSah(jwt, s.id))) return null;
   const { data: cfg } = await db.from("app_config").select("key, value").in("key", ["kantor_ceo", "kantor_coo"]);
   const jab = (cfg || []).find((c) => c.value === s.id)?.key;
-  const { data: p } = await db.from("aura_staff").select("peran_kerja").eq("staff_id", s.id).maybeSingle();
-  return { id: s.id as string, nama: s.nama as string, pimpinan: !!jab, peran: p?.peran_kerja || (jab === "kantor_coo" ? "COO" : jab === "kantor_ceo" ? "CEO" : "tim internal") };
+  const { data: p } = await db.from("aura_staff").select("peran_kerja, tim").eq("staff_id", s.id).maybeSingle();
+  const tim: Tim = jab ? "pimpinan" : p?.tim === "mcn" ? "mcn" : "tap";
+  return { id: s.id as string, nama: s.nama as string, pimpinan: !!jab, tim, peran: p?.peran_kerja || (jab === "kantor_coo" ? "COO" : jab === "kantor_ceo" ? "CEO" : "tim internal") };
 }
+
+type Tim = "tap" | "mcn" | "pimpinan";
+// Pertanyaan yang butuh analisis (kenapa, strategi, bandingkan, evaluasi...) atau file dari tim TAP tetap dijawab model pintar.
+const PERLU_NALAR = /\b(kenapa|mengapa|analisa|analisis|strategi|bandingkan|perbandingan|evaluasi|rekomendasi|sarankan|saran|rencana|prediksi|proyeksi|penyebab|solusi|gimana caranya|bagaimana cara)\b/i;
+function modelUntuk(tim: Tim, pesan = "", adaFile = false): string {
+  if (tim !== "tap") return MODEL;
+  return adaFile || PERLU_NALAR.test(pesan) ? MODEL : MODEL_HEMAT;
+}
+const GAYA_TIM: Record<Tim, string> = {
+  tap: "\nGAYA UNTUK TIM TAP: dia tim kerja harian (KOL/AE/BD). Jawab singkat dan langsung ke data: angka, nama creator/brand, dan langkah berikutnya. Tanpa pembuka panjang dan tanpa ceramah. Tanya balik hanya kalau datanya benar-benar kurang.",
+  mcn: "\nGAYA UNTUK TIM MCN: dia sedang dibimbing. Jadilah teman diskusi: tanya balik dulu apa yang dia pikirkan atau coba, bantu dia menemukan pola (apa yang berhasil, apa yang salah, kenapa), lalu sepakati satu perbaikan kecil yang bisa dicoba. Jangan langsung menyuapi jawaban lengkap.",
+  pimpinan: "",
+};
 
 function statusJam(pimpinan: boolean) {
   const w = sekarangWib();
@@ -565,7 +580,7 @@ function batasiCache(pesan: any[], jatah: number): any[] {
   }).reverse();
 }
 
-async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string, maks = 1500, ekstra?: Ekstra, ingatan = ""): Promise<{ teks: string; masuk: number; keluar: number; baca?: number; tulis?: number }> {
+async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string, maks = 1500, ekstra?: Ekstra, ingatan = "", model = MODEL): Promise<{ teks: string; masuk: number; keluar: number; baca?: number; tulis?: number }> {
   const sistem = [
     { type: "text", text: PERSONA },
     { type: "text", text: "BIBLE GIRLHOOD DEN (dari skp)\n\n" + (await bible()) },
@@ -582,9 +597,14 @@ async function tanya(pesanBaru: string | any[], riwayat: any[], dinamis: string,
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: MODEL, max_tokens: maks, system: sistem, tools: [ALAT_DATA, ...(ekstra?.alat || [])], ...(i === MAKS_PUTARAN - 1 ? { tool_choice: { type: "none" } } : {}), messages: batasiCache(denganCache(pesan), 4 - sistem.filter((x: any) => x.cache_control).length) }),
+      body: JSON.stringify({ model, max_tokens: maks, system: sistem, tools: [ALAT_DATA, ...(ekstra?.alat || [])], ...(i === MAKS_PUTARAN - 1 ? { tool_choice: { type: "none" } } : {}), messages: batasiCache(denganCache(pesan), 4 - sistem.filter((x: any) => x.cache_control).length) }),
     });
     const j = await r.json();
+    // Pengaman: kalau model hemat menolak permintaan (bukan soal saldo), ulangi sekali dengan model utama supaya tim tidak macet.
+    if (!r.ok && model !== MODEL && !/credit|balance|billing/i.test(String(j?.error?.message || ""))) {
+      console.error("aura model hemat gagal, pindah ke model utama", r.status, String(j?.error?.message || "").slice(0, 200));
+      model = MODEL; i--; continue;
+    }
     if (!r.ok) throw new Error("Claude API " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
     masuk += (j.usage?.input_tokens || 0) + (j.usage?.cache_read_input_tokens || 0) + (j.usage?.cache_creation_input_tokens || 0);
     keluar += j.usage?.output_tokens || 0;
@@ -650,7 +670,7 @@ Deno.serve(async (req) => {
     if (b.aksi === "riwayat") {
       const { data } = await db.from("kantor_chat").select("id, peran, isi, created_at, lampiran->nama").eq("staff_id", staff.id).eq("agent", AGENT)
         .order("id", { ascending: false }).limit(30);
-      return balas({ pesan: (data || []).reverse(), kuota: await kuota(staff.id), jam, peran: staff.peran, dengarServer: !!GROQ_KEY, asisten: await pakaiBriefing(staff.id), pengingatLaporan: !staff.pimpinan });
+      return balas({ pesan: (data || []).reverse(), kuota: await kuota(staff.id), jam, peran: staff.peran, tim: staff.tim, dengarServer: !!GROQ_KEY, asisten: await pakaiBriefing(staff.id), pengingatLaporan: !staff.pimpinan });
     }
 
     // Aura membuka percakapan: sekali sehari dibuat dari data (disimpan), sesudahnya sapaan singkat tanpa AI.
@@ -677,16 +697,18 @@ Deno.serve(async (req) => {
           + "1) sapa sesuai waktu; 2) ringkas apa yang dia kerjakan di hari kerja terakhir (utamakan laporan_harian_terakhir, lalu yang dia ceritakan dan tugasnya), termasuk yang belum beres dan rencana/tindak lanjut yang dia sendiri sebut (misal follow up creator setelah 2 hari: hitung apakah jatuhnya hari ini); "
           + "3) apa yang perlu dilakukan hari ini: tugas hari ini dan creator incaran yang perlu digerakkan (sebut @handle-nya); kalau tidak ada tugas resmi, usulkan 1-2 prioritas yang masuk akal dari kelanjutan kemarin; "
           + "4) tutup dengan SATU pertanyaan: mau mulai dari mana. Maksimal 6 kalimat, natural seperti ngobrol (jawaban bisa dibacakan), tanpa daftar dan simbol. Kalau bahannya kosong, sapa singkat dan tanya rencananya hari ini.";
-        const hb = await tanya("(Aura membuka percakapan)", [], dinamisB, MAKS_SAPA, undefined, await ambilIngatan(staff.id));
-        await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hb.teks.slice(0, 4000), input_tokens: hb.masuk, output_tokens: hb.keluar, cache_baca: hb.baca || 0, cache_tulis: hb.tulis || 0 });
+        const mSapa = modelUntuk(staff.tim);
+        const hb = await tanya("(Aura membuka percakapan)", [], dinamisB + GAYA_TIM[staff.tim], MAKS_SAPA, undefined, await ambilIngatan(staff.id), mSapa);
+        await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hb.teks.slice(0, 4000), model: mSapa, input_tokens: hb.masuk, output_tokens: hb.keluar, cache_baca: hb.baca || 0, cache_tulis: hb.tulis || 0 });
         return balas({ teks: hb.teks, baru: true });
       }
       const { data: kemarin } = await db.rpc("kantor_sapa_data");
       const dinamis = `Yang sedang bicara denganmu: ${staff.nama} (${staff.peran}). Sekarang ${w.hari} ${w.tanggal}, jam ${jam.jam} WIB.\n`
         + `Angka kemarin (sudah dihitung): ${JSON.stringify(kemarin)}\n`
         + "TUGAS: kamu yang MEMBUKA percakapan hari ini, jawabanmu akan DIBACAKAN. Sapa dia sesuai waktu (pagi/siang/sore), sampaikan hal paling penting dari angka kemarin dengan bahasa lisan beserta artinya (bukan cuma angka), lalu tutup dengan SATU pertanyaan untuknya (misal rencana atau fokus hari ini). Natural seperti ngobrol, tanpa daftar dan simbol.";
-      const hsl = await tanya("(Aura membuka percakapan)", [], dinamis, MAKS_SAPA);
-      await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 4000), input_tokens: hsl.masuk, output_tokens: hsl.keluar, cache_baca: hsl.baca || 0, cache_tulis: hsl.tulis || 0 });
+      const mSapa = modelUntuk(staff.tim);
+      const hsl = await tanya("(Aura membuka percakapan)", [], dinamis + GAYA_TIM[staff.tim], MAKS_SAPA, undefined, "", mSapa);
+      await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 4000), model: mSapa, input_tokens: hsl.masuk, output_tokens: hsl.keluar, cache_baca: hsl.baca || 0, cache_tulis: hsl.tulis || 0 });
       return balas({ teks: hsl.teks, baru: true });
     }
 
@@ -851,8 +873,9 @@ Deno.serve(async (req) => {
         + "SETORAN: kalau dia melaporkan hasil tugas (terutama 16.00–17.00), cocokkan dengan nomor tugasnya lalu panggil catat_setoran sekali per tugas. "
         + "Tugas yang belum selesai WAJIB disertai opsi solusi: kalau dia belum menyebut opsi, tanyakan dulu \"opsimu apa?\" sebelum mencatat (prinsip Bible: bawahan membawa opsi). "
         + "Setelah mencatat, sebut singkat apa yang tercatat lalu tanyakan tugas berikutnya yang belum disetor. Kalau semua sudah disetor, beri umpan balik jujur satu-dua kalimat soal kualitas setorannya." : "";
-      const hsl = await tanya(pesanBaru, riwayat, dinamis + dinamisTugas + dinamisLaporan + dinamisLapAkhir + dinamisArah + dinamisKontak, MAKS_JAWAB, ekstra, dinamisIngatan);
-      const { data: pAi, error: e2 } = await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 12000), input_tokens: hsl.masuk, output_tokens: hsl.keluar, cache_baca: hsl.baca || 0, cache_tulis: hsl.tulis || 0 })
+      const mChat = modelUntuk(staff.tim, pesan, !!lampiran);
+      const hsl = await tanya(pesanBaru, riwayat, dinamis + GAYA_TIM[staff.tim] + dinamisTugas + dinamisLaporan + dinamisLapAkhir + dinamisArah + dinamisKontak, MAKS_JAWAB, ekstra, dinamisIngatan, mChat);
+      const { data: pAi, error: e2 } = await db.from("kantor_chat").insert({ staff_id: staff.id, agent: AGENT, peran: "assistant", isi: hsl.teks.slice(0, 12000), model: mChat, input_tokens: hsl.masuk, output_tokens: hsl.keluar, cache_baca: hsl.baca || 0, cache_tulis: hsl.tulis || 0 })
         .select("id, peran, isi, created_at").single();
       if (e2) throw new Error("simpan jawaban gagal: " + e2.message);
       return balas({ user: pUser, jawab: pAi, kuota: await kuota(staff.id) });
