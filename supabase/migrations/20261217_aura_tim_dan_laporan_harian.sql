@@ -1,0 +1,7 @@
+-- 17 Des 2026: Aura dipisah per tim (TAP/MCN) + laporan harian untuk tim TAP.
+-- Sudah dipasang lewat migrasi Supabase: aura_tim_tap_mcn, jarvis_saya_tim, aura_laporan_harian,
+-- aura_laporan_harian_cepat, aura_laporan_harian_format_tanggal.
+-- Ringkasan:
+--   aura_staff.tim ('tap'|'mcn', bawaan 'tap'); kantor_chat.model (model AI yang menjawab)
+--   jarvis_saya() ikut mengembalikan 'tim' (pimpinan untuk CEO/COO)
+--   aura_laporan_harian(p_tanggal date): JSON laporan harian, hanya untuk staf internal tim TAP dan pimpinan.

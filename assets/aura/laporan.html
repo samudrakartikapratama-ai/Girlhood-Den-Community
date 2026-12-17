@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laporan harian · Aura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&display=swap" rel="stylesheet">
+<style>
+.viz-root{
+  color-scheme:dark;
+  --void:#000000; --surface-1:#141116; --surface-2:#1d1920; --line:#2c2630;
+  --text-primary:#f6efe9; --text-secondary:#a59ca8; --text-muted:#7c7380;
+  --live:#f05a1e; --video:#8576ff; --bar:#8576ff;
+  --up:#3ecf8e; --down:#ff8f9c; --warn:#f2b94b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--void);font-family:'Geist',system-ui,sans-serif;color:var(--text-primary)}
+.viz-root{color:var(--text-primary);max-width:720px;margin:0 auto;padding:20px 16px 64px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+.top h1{color:var(--text-primary);margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.top p{margin:4px 0 0;font-size:13px;color:var(--text-secondary)}
+.tag{flex:none;font-size:12px;padding:6px 10px;border-radius:999px;background:var(--surface-2);color:var(--warn)}
+.card{background:var(--surface-1);border-radius:20px;padding:18px 16px;margin-bottom:12px}
+.card h2{margin:0 0 4px;font-size:15px;font-weight:600}
+.card .sub{margin:0 0 14px;font-size:13px;color:var(--text-secondary);line-height:1.45}
+.hero-num{font-size:44px;font-weight:600;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{font-size:12.5px;padding:6px 10px;border-radius:999px;background:var(--surface-2);color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.chip b{font-weight:600}.chip .d{color:var(--down)}.chip .u{color:var(--up)}
+.prog{margin-top:18px}
+.prog .row{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--text-secondary);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.track{position:relative;height:12px;border-radius:999px;background:var(--surface-2);overflow:hidden}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--live)}
+.track .tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text-primary)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--surface-2);border-radius:14px;padding:12px}
+.tile .n{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .l{font-size:12px;color:var(--text-secondary);margin-top:2px}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--text-secondary);margin-bottom:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:'Geist',system-ui,sans-serif;fill:var(--text-secondary);font-size:11px}
+.brand{border-top:1px solid var(--line);padding:10px 0}
+.brand:first-child{border-top:0}
+.brand summary{list-style:none;cursor:pointer}
+.brand summary::-webkit-details-marker{display:none}
+.bhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.bhead .nm{font-weight:600}
+.bhead .v{font-variant-numeric:tabular-nums;color:var(--text-primary)}
+.bmeta{display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);margin-top:4px;font-variant-numeric:tabular-nums}
+.bbar{height:8px;border-radius:999px;background:var(--surface-2);margin-top:6px;overflow:hidden}
+.bbar i{display:block;height:100%;border-radius:4px;background:var(--bar)}
+.clist{margin-top:10px;display:grid;gap:4px}
+.clist div{display:flex;justify-content:space-between;font-size:12.5px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.chev{color:var(--text-muted);font-size:12px}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:7px 0;border-top:1px solid var(--line)}
+.ch:first-of-type{border-top:0}
+.ch .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch .v{flex:none;font-variant-numeric:tabular-nums}
+.up{color:var(--up)}.down{color:var(--down)}
+.stack{display:flex;height:28px;border-radius:8px;overflow:hidden;gap:2px}
+.stack i{display:block}
+.note{font-size:13px;line-height:1.55;color:var(--text-secondary)}
+.ins{display:grid;gap:10px}
+.ins div{background:var(--surface-2);border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.5}
+.ins b{font-weight:600}
+.act{counter-reset:a;display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.act li{counter-increment:a;display:flex;gap:10px;font-size:14px;line-height:1.45}
+.act li::before{content:counter(a);flex:none;width:24px;height:24px;border-radius:50%;background:var(--live);color:#fff;font-size:12px;font-weight:600;display:grid;place-items:center}
+details.tech summary{cursor:pointer;font-size:14px;font-weight:600}
+details.tech ul{margin:12px 0 0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--text-secondary)}
+.warn{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--warn)}
+.tbl{margin-top:10px;font-size:12px}
+.tbl summary{cursor:pointer;color:var(--text-muted)}
+.tbl table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}
+.tbl td,.tbl th{padding:4px 2px;text-align:right;color:var(--text-secondary);font-weight:400}
+.tbl td:first-child,.tbl th:first-child{text-align:left}
+.nav{display:flex;gap:6px;flex:none}.nav button{font:inherit;font-size:13px;background:var(--surface-2);color:var(--text-primary);border:0;border-radius:999px;padding:6px 12px;cursor:pointer;transition:transform 120ms ease-out}.nav button:active{transform:scale(.96)}.nav button:disabled{opacity:.35;cursor:default}
+.kosong{color:var(--text-muted);font-size:13px}
+#status{padding:40px 0;text-align:center;color:var(--text-secondary);font-size:14px}
+#tip{position:fixed;pointer-events:none;background:#2a2430;color:var(--text-primary);font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:10px;opacity:0;transition:opacity 120ms ease-out;z-index:9;font-variant-numeric:tabular-nums;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.hit{fill:transparent;cursor:pointer}
+@media (prefers-reduced-motion:reduce){#tip{transition:none}}
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <div class="top">
+    <div><h1>Laporan harian</h1><p id="tgl">Memuat…</p></div>
+    <div class="nav"><button type="button" id="mundur" aria-label="Hari sebelumnya">‹</button><button type="button" id="maju" aria-label="Hari berikutnya">›</button></div>
+  </div>
+  <div id="status">Menghitung laporan…</div>
+  <div id="isi" hidden>
+  <section class="card">
+    <h2 id="judulGmv">GMV kemarin</h2>
+    <div class="hero-num" id="heroNum"></div>
+    <div class="chips" id="heroChips"></div>
+    <div class="prog">
+      <div class="row"><span><span id="namaBulan"></span>: <b id="mtd" style="color:var(--text-primary)"></b> dari <span id="target"></span></span><span id="mtdPct"></span></div>
+      <div class="track"><i id="mtdBar"></i><span class="tick" id="mtdTick"></span></div>
+      <div class="row" style="margin-top:6px"><span id="need"></span><span id="hariKe"></span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>GMV 14 hari terakhir</h2>
+    <p class="sub">Ketuk batang untuk lihat angkanya.</p>
+    <div class="legend"><span><i style="background:var(--live)"></i>Live</span><span><i style="background:var(--video)"></i>Video</span></div>
+    <div id="cGmv"></div>
+    <details class="tbl"><summary>Lihat tabel</summary><table id="tGmv"></table></details>
+  </section>
+
+  <section class="card">
+    <h2>Creator yang menghasilkan GMV</h2>
+    <p class="sub">Satu creator bisa jualan lewat live dan video sekaligus.</p>
+    <div class="tiles">
+      <div class="tile"><div class="n" id="tAktif"></div><div class="l">Total aktif</div></div>
+      <div class="tile"><div class="n" style="color:var(--live)" id="tLive"></div><div class="l">Lewat live</div></div>
+      <div class="tile"><div class="n" style="color:var(--video)" id="tVideo"></div><div class="l">Lewat video</div></div>
+    </div>
+    <div id="cCreator" style="margin-top:16px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Ranking brand</h2>
+    <p class="sub">Persen = kontribusi ke GMV hari itu. Ketuk brand untuk lihat creatornya.</p>
+    <div id="brandList"></div>
+  </section>
+
+  <section class="card">
+    <h2>Brand naik dan turun dibanding sehari sebelumnya</h2>
+    <p class="sub">Setelah tanggal kembar atau payday hampir semua brand turun. Yang tetap naik patut diperhatikan.</p>
+    <div id="cBrandChg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Produk paling naik</h2>
+    <p class="sub">Dibanding sehari sebelumnya.</p>
+    <div id="prodUp"></div>
+  </section>
+
+  <section class="card">
+    <h2>Produk paling turun</h2>
+    <p class="sub">Dibanding sehari sebelumnya.</p>
+    <div id="prodDown"></div>
+  </section>
+
+  <section class="card">
+    <h2>Live vs video per brand</h2>
+    <p class="sub">Jumlah creator yang menghasilkan GMV di 6 brand teratas.</p>
+    <div class="legend"><span><i style="background:var(--live)"></i>Live</span><span><i style="background:var(--video)"></i>Video</span></div>
+    <div id="cLV"></div>
+  </section>
+
+  <section class="card">
+    <h2>Ketergantungan pada 5 creator teratas</h2>
+    <p class="sub" id="top5sub"></p>
+    <div class="stack" id="top5bar"></div>
+    <div id="top5list" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Creator rutin yang tidak jualan</h2>
+    <p class="sub">Jualan minimal 4 dari 7 hari sebelumnya, tapi hari itu GMV 0. Angka = rata-rata GMV per hari, lalu siapa pegangannya.</p>
+    <div id="hilang"></div>
+  </section>
+
+  <section class="card">
+    <h2>GMV per pegangan</h2>
+    <p class="sub">Creator yang dipegang tiap orang tim.</p>
+    <div id="cPic"></div>
+  </section>
+
+  <section class="card">
+    <h2>Sampel yang belum dikirim brand</h2>
+    <p class="sub">Disetujui lebih dari 2 hari (maksimal 30 hari terakhir) tapi belum ada resi. Angka = jumlah creator yang menunggu.</p>
+    <div id="cSampel"></div>
+  </section>
+
+  <section class="card">
+    <h2>Analisa</h2>
+    <div class="ins" id="analisa"></div>
+  </section>
+
+  <section class="card">
+    <h2>Langkah tim hari ini</h2>
+    <ol class="act" id="langkah"></ol>
+  </section>
+
+  <section class="card">
+    <details class="tech">
+      <summary>Hal teknis yang perlu dipahami</summary>
+      <ul>
+        <li>Angka hari terakhir masih bisa bertambah. Pesanan TikTok terus masuk dan statusnya berubah. Data terakhir masuk: <span id="dataSampai"></span>.</li>
+        <li>Membandingkan dengan sehari sebelumnya bisa menyesatkan setelah tanggal kembar atau payday. Pakai juga pembanding hari yang sama minggu lalu.</li>
+        <li>Brand ditentukan dari nama produk. Produk yang nama brand-nya tidak ada di daftar website masuk "Tanpa brand". Itu tanda produk laris yang belum diurus tim AE.</li>
+        <li>Data "sampel belum dikirim" bergantung pada brand mengisi nomor resi di website. Brand yang kirim tanpa mengisi resi tetap terhitung belum kirim.</li>
+        <li>GMV yang retur penuh tidak dihitung. Analisa dan langkah dibuat otomatis dari angka di atas, tanpa AI.</li>
+      </ul>
+    </details>
+  </section>
+  </div>
+</div>
+<div id="tip" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_SB = 'https://ovfwbjeotrhkzjaxpuwq.supabase.co';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92ZndiamVvdHJoa3pqYXhwdXdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4MzkyODAsImV4cCI6MjEwMDQxNTI4MH0.bdnC6isw4c5qynm3xwqCEs8uvuabkKDKWbQel0R602E';
+const sb = supabase.createClient(URL_SB, ANON, { auth: { storageKey: 'aura-auth' } }); // sesi Aura
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const tgl = s => { const [y,m,d] = s.split('-').map(Number); return new Date(Date.UTC(y, m-1, d)); };
+const iso = d => d.toISOString().slice(0,10);
+const pendek = s => { const d = tgl(s); return d.getUTCDate() + ' ' + BLN[d.getUTCMonth()]; };
+const panjang = s => { const d = tgl(s); return HARI[d.getUTCDay()] + ', ' + d.getUTCDate() + ' ' + BULAN[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); };
+const kembar = s => { const d = tgl(s); return d.getUTCDate() === d.getUTCMonth() + 1; };
+const labelKembar = s => { const d = tgl(s); return d.getUTCDate() + '.' + (d.getUTCMonth() + 1); };
+const rp = v => { v = Number(v)||0; return 'Rp' + (v >= 1e9 ? (v/1e9).toFixed(2).replace('.',',')+' M' : v >= 1e6 ? (v/1e6).toFixed(1).replace('.',',')+' jt' : v >= 1e3 ? Math.round(v/1e3)+' rb' : Math.round(v)); };
+const pct = v => (v*100).toFixed(0)+'%';
+const tanda = v => (v > 0 ? '+' : '') + pct(v);
+const NS = 'http://www.w3.org/2000/svg';
+const el = (t,a,p) => { const e=document.createElementNS(NS,t); for(const k in a) e.setAttribute(k,a[k]); if(p) p.appendChild(e); return e; };
+const tip = $('tip');
+function showTip(e, html){ tip.innerHTML=html; tip.style.opacity=1; const x=Math.min(e.clientX+12, innerWidth-tip.offsetWidth-8); tip.style.left=Math.max(8,x)+'px'; tip.style.top=Math.max(8,e.clientY-tip.offsetHeight-12)+'px'; }
+function hideTip(){ tip.style.opacity=0; }
+function bind(node, html){ node.addEventListener('pointerenter',e=>showTip(e,html)); node.addEventListener('pointermove',e=>showTip(e,html)); node.addEventListener('pointerleave',hideTip); node.addEventListener('click',e=>showTip(e,html)); }
+function barPath(x,y,w,h,r){ r=Math.max(0,Math.min(r,w/2,h)); return `M${x},${y+h}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y+h}Z`; }
+const kosong = t => `<div class="kosong">${t}</div>`;
+const bulatAtas = v => { const p = Math.pow(10, Math.floor(Math.log10(Math.max(v,1)))); return Math.ceil(v/p)*p; };
+
+const kemarinWib = () => { const d = tgl(new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'})); d.setUTCDate(d.getUTCDate()-1); return iso(d); };
+let tanggal = kemarinWib();
+
+async function muat(){
+  $('status').hidden = false; $('status').textContent = 'Menghitung laporan…'; $('isi').hidden = true;
+  $('maju').disabled = tanggal >= kemarinWib();
+  const { data: sesi } = await sb.auth.getSession();
+  if (!sesi.session){ $('status').textContent = 'Sesi Aura habis. Masuk lagi lewat halaman Aura.'; return; }
+  const { data, error } = await sb.rpc('aura_laporan_harian', { p_tanggal: tanggal });
+  if (error){ $('status').textContent = /BUKAN_TIM_TAP/.test(error.message) ? 'Laporan harian ini khusus tim TAP.' : 'Laporan gagal dimuat. Coba buka lagi sebentar.'; return; }
+  gambar(data);
+  $('status').hidden = true; $('isi').hidden = false;
+}
+$('mundur').onclick = () => { const d = tgl(tanggal); d.setUTCDate(d.getUTCDate()-1); tanggal = iso(d); muat(); };
+$('maju').onclick = () => { const d = tgl(tanggal); d.setUTCDate(d.getUTCDate()+1); tanggal = iso(d); muat(); };
+
+function gambar(D){
+  ['cGmv','cCreator','cLV'].forEach(id => $(id).innerHTML = '');
+  const H = D.harian, last = H[H.length-1], prev = H[H.length-2], wk = H[H.length-8];
+  const hariIniKemarin = D.tanggal === kemarinWib();
+  $('tgl').textContent = panjang(D.tanggal) + (hariIniKemarin ? ' · angka sementara' : '');
+  $('judulGmv').textContent = hariIniKemarin ? 'GMV kemarin' : 'GMV ' + pendek(D.tanggal);
+  $('dataSampai').textContent = D.data_sampai || '-';
+
+  // hero
+  $('heroNum').textContent = rp(last[1]);
+  const ubah = (a,b) => b ? (a-b)/b : null;
+  const chip = (v, label) => v === null ? '' : `<span class="chip"><b class="${v<0?'d':'u'}">${tanda(v)}</b> ${label}</span>`;
+  $('heroChips').innerHTML = chip(ubah(last[1], wk[1]), `vs ${HARI[tgl(wk[0]).getUTCDay()]} lalu (${rp(wk[1])})`)
+    + chip(ubah(last[1], prev[1]), `vs ${kembar(prev[0]) ? labelKembar(prev[0]) : 'sehari sebelumnya'} (${rp(prev[1])})`);
+  const T = D.target, nilai = Number(T.nilai)||0, mtd = Number(T.mtd)||0, sisaHari = T.hari_bulan - T.hari_ke;
+  $('namaBulan').textContent = BULAN[tgl(T.bulan).getUTCMonth()];
+  $('mtd').textContent = rp(mtd); $('target').textContent = rp(nilai);
+  $('mtdPct').textContent = nilai ? pct(mtd/nilai) : '';
+  $('mtdBar').style.width = Math.min(nilai ? mtd/nilai*100 : 0, 100) + '%';
+  $('mtdTick').style.left = (T.hari_ke/T.hari_bulan*100) + '%';
+  $('need').textContent = mtd >= nilai ? 'Target bulan ini sudah tercapai' : sisaHari > 0 ? 'Perlu ' + rp((nilai-mtd)/sisaHari) + '/hari lagi' : 'Kurang ' + rp(nilai-mtd);
+  $('hariKe').textContent = `hari ${T.hari_ke}/${T.hari_bulan}`; $('hariKe').title = 'Garis putih = posisi hari ini dalam bulan';
+
+  // GMV 14 hari (live + video bertumpuk)
+  (function(){
+    const W=360,Hh=190,pl=34,pb=22,pt=14, n=H.length, bw=(W-pl)/n, max=bulatAtas(Math.max(...H.map(r=>r[1]),1));
+    const s=el('svg',{viewBox:`0 0 ${W} ${Hh}`,role:'img','aria-label':'GMV harian 14 hari, live dan video'},$('cGmv'));
+    const y=v=>pt+(Hh-pt-pb)*(1-v/max);
+    [0,.25,.5,.75,1].forEach(f=>{ const v=max*f; el('line',{x1:pl,x2:W,y1:y(v),y2:y(v),stroke:'#2c2630','stroke-width':1},s); const t=el('text',{x:pl-6,y:y(v)+4,'text-anchor':'end'},s); t.textContent=v?Math.round(v/1e6)+' jt':'0'; });
+    H.forEach((r,i)=>{
+      const x=pl+i*bw+3, w=bw-6, liveH=(Hh-pt-pb)*r[2]/max, vidH=(Hh-pt-pb)*r[3]/max;
+      if (liveH>0) el('rect',{x,y:y(0)-liveH,width:w,height:liveH,fill:'var(--live)'},s);
+      if (vidH>2) el('path',{d:barPath(x,y(0)-liveH-vidH,w,vidH-2,4),fill:'var(--video)'},s);
+      if(i%2===1||i===n-1){ const t=el('text',{x:x+w/2,y:Hh-6,'text-anchor':'middle'},s); t.textContent=tgl(r[0]).getUTCDate(); }
+      if(kembar(r[0])){ const t=el('text',{x:x+w/2,y:y(r[1])-6,'text-anchor':'middle',style:'fill:var(--text-primary);font-weight:600'},s); t.textContent=labelKembar(r[0]); }
+      const hit=el('rect',{class:'hit',x:pl+i*bw,y:pt,width:bw,height:Hh-pt-pb},s);
+      bind(hit,`<b>${pendek(r[0])}</b><br>Total ${rp(r[1])}<br><span style="color:#f05a1e">■</span> Live ${rp(r[2])}<br><span style="color:#8576ff">■</span> Video ${rp(r[3])}<br>${r[4]} creator`);
+    });
+    $('tGmv').innerHTML='<tr><th>Tanggal</th><th>Total</th><th>Live</th><th>Video</th></tr>'+H.map(r=>`<tr><td>${pendek(r[0])}</td><td>${rp(r[1])}</td><td>${rp(r[2])}</td><td>${rp(r[3])}</td></tr>`).join('');
+  })();
+
+  // creator
+  $('tAktif').textContent = D.tiles.aktif; $('tLive').textContent = D.tiles.live; $('tVideo').textContent = D.tiles.video;
+  (function(){
+    const W=360,Hh=110,pl=8,pb=20,pt=14,n=H.length,bw=(W-pl)/n,max=Math.max(...H.map(r=>r[4]),1)*1.1, puncak=Math.max(...H.map(r=>r[4]));
+    const s=el('svg',{viewBox:`0 0 ${W} ${Hh}`,role:'img','aria-label':'Jumlah creator aktif per hari'},$('cCreator'));
+    H.forEach((r,i)=>{ const h=(Hh-pt-pb)*r[4]/max, x=pl+i*bw+3, w=bw-6, yy=Hh-pb-h;
+      if (h>0) el('path',{d:barPath(x,yy,w,h,4),fill:i===n-1?'var(--video)':'#3a3340'},s);
+      if(i===n-1||r[4]===puncak){ const t=el('text',{x:x+w/2,y:yy-4,'text-anchor':'middle',style:'fill:var(--text-primary)'},s); t.textContent=r[4]; }
+      if(i%2===1||i===n-1){ const t=el('text',{x:x+w/2,y:Hh-5,'text-anchor':'middle'},s); t.textContent=tgl(r[0]).getUTCDate(); }
+      bind(el('rect',{class:'hit',x:pl+i*bw,y:0,width:bw,height:Hh},s),`<b>${pendek(r[0])}</b><br>${r[4]} creator aktif`);
+    });
+  })();
+
+  // ranking brand
+  const B = D.brand, totB = B.reduce((s,b)=>s+Number(b[1]),0);
+  $('brandList').innerHTML = !B.length ? kosong('Belum ada penjualan di hari ini.') : B.map((b,i)=>{
+    const cs=(D.bc[b[0]]||[]).map(c=>`<div><span>${esc(c[0])}</span><span>${rp(c[1])}</span></div>`).join('');
+    return `<details class="brand"><summary>
+      <div class="bhead"><span class="nm">${i+1}. ${esc(b[0])}</span><span class="v">${rp(b[1])}</span></div>
+      <div class="bbar"><i style="width:${Math.max(b[1]/B[0][1]*100,1)}%"></i></div>
+      <div class="bmeta"><span>${b[2]} creator · ${b[3]} live · ${b[4]} video</span><span>${(b[1]/totB*100).toFixed(1).replace('.',',')}% <span class="chev">▾</span></span></div>
+    </summary><div class="clist">${cs}</div></details>`;
+  }).join('');
+
+  // brand naik/turun
+  const rows = B.filter(b=>b[0]!=='Tanpa brand').slice(0,16).map(b=>[b[0], Number(b[5]) ? (b[1]-b[5])/b[5] : null]);
+  $('cBrandChg').innerHTML = !rows.length ? kosong('Belum ada data.') : rows.map(r=>{
+    const isNew=r[1]===null, v=isNew?1:Math.max(-1,Math.min(1,r[1])), w=Math.abs(v)*50, left= v<0 ? 50-w : 50;
+    const lab= isNew ? 'baru jualan' : tanda(r[1]);
+    return `<div class="ch"><span class="nm" style="width:96px;flex:none">${esc(r[0])}</span>
+      <span style="position:relative;flex:1;height:10px;background:var(--surface-2);border-radius:999px">
+        <span style="position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#4a424f"></span>
+        <span style="position:absolute;left:${left}%;width:${w}%;top:0;bottom:0;border-radius:4px;background:${v<0?'var(--down)':'var(--up)'}"></span></span>
+      <span class="v ${v<0?'down':'up'}" style="width:72px;text-align:right">${lab}</span></div>`;
+  }).join('');
+
+  // produk
+  const prod = (id, arr) => $(id).innerHTML = !arr.length ? kosong('Tidak ada.') : arr.map(p=>{
+    const d=p[2]-p[3];
+    return `<div class="ch"><span class="nm" title="${esc(p[0])}">${esc(p[0])}<br><span style="color:var(--text-muted);font-size:12px">${esc(p[1])} · ${rp(p[3])} → ${rp(p[2])}</span></span><span class="v ${d<0?'down':'up'}">${d<0?'−':'+'}${rp(Math.abs(d))}</span></div>`;
+  }).join('');
+  prod('prodUp', D.naik); prod('prodDown', D.turun);
+
+  // live vs video
+  (function(){
+    const top=B.slice(0,6); if(!top.length) return;
+    const W=360,rowH=30,pl=86,Hh=top.length*rowH+4,max=Math.max(...top.map(b=>Math.max(b[3],b[4])),1);
+    const s=el('svg',{viewBox:`0 0 ${W} ${Hh}`,role:'img','aria-label':'Jumlah creator live dan video per brand'},$('cLV'));
+    top.forEach((b,i)=>{ const y0=i*rowH+2;
+      const t=el('text',{x:0,y:y0+16,style:'fill:var(--text-primary)'},s); t.textContent=String(b[0]).slice(0,13);
+      [[b[3],'var(--live)'],[b[4],'var(--video)']].forEach((v,k)=>{
+        const w=Math.max((W-pl-28)*v[0]/max,2), y=y0+3+k*12;
+        el('rect',{x:pl,y,width:w,height:10,rx:3,fill:v[1]},s);
+        const tt=el('text',{x:pl+w+5,y:y+9},s); tt.textContent=v[0];
+      });
+      bind(el('rect',{class:'hit',x:0,y:y0,width:W,height:rowH},s),`<b>${esc(b[0])}</b><br>Live ${b[3]} creator<br>Video ${b[4]} creator`);
+    });
+  })();
+
+  // top 5
+  const tot=Number(last[1])||0, t5=D.top5.reduce((s,c)=>s+Number(c[1]),0), share=tot?t5/tot:0;
+  $('top5sub').textContent = tot ? `${pct(share)} GMV hari itu datang dari 5 creator, sisanya dari ${Math.max(D.tiles.aktif-5,0)} creator lain.` : 'Belum ada penjualan.';
+  $('top5bar').innerHTML = tot ? `<i style="flex:${t5};background:var(--live)"></i><i style="flex:${Math.max(tot-t5,0)};background:#3a3340"></i>` : '';
+  $('top5list').innerHTML = D.top5.map(c=>`<div class="ch"><span class="nm">${esc(c[0])}</span><span class="v">${rp(c[1])} · ${(c[1]/tot*100).toFixed(0)}%</span></div>`).join('');
+
+  // hilang
+  $('hilang').innerHTML = !D.hilang.length ? kosong('Semua creator rutin jualan. Bagus.') : D.hilang.map(c=>`<div class="ch"><span class="nm">${esc(c[0])} <span style="color:var(--text-muted)">· ${esc(c[2])}</span></span><span class="v">${rp(c[1])}/hari</span></div>`).join('');
+
+  // pegangan
+  $('cPic').innerHTML = !D.pic.length ? kosong('Belum ada data.') : D.pic.map(p=>`<div style="margin-bottom:10px"><div class="bhead"><span class="nm">${esc(p[0])}</span><span class="v">${rp(p[1])}</span></div><div class="bbar"><i style="width:${Math.max(p[1]/D.pic[0][1]*100,1)}%"></i></div><div class="bmeta"><span>${p[2]} creator aktif</span><span>${tot?(p[1]/tot*100).toFixed(0):0}%</span></div></div>`).join('');
+
+  // sampel
+  const S = D.sampel;
+  $('cSampel').innerHTML = !S.length ? kosong('Tidak ada sampel yang tertahan.') : S.map(r=>`<div style="margin-bottom:10px"><div class="bhead"><span class="nm">${esc(r[0])}</span><span class="v">${r[1]} creator</span></div><div class="bbar"><i style="width:${r[1]/S[0][1]*100}%"></i></div><div class="bmeta"><span>Terlama ${r[2]} hari</span>${r[2]>7?'<span class="warn">⚠ lebih dari 7 hari</span>':'<span></span>'}</div></div>`).join('');
+
+  // analisa + langkah (aturan dari angka, tanpa AI)
+  const ins = [], act = [];
+  const vWk = ubah(last[1], wk[1]);
+  if (vWk !== null) ins.push(`<b>Dibanding ${HARI[tgl(wk[0]).getUTCDay()]} lalu GMV ${vWk<0?'turun':'naik'} ${pct(Math.abs(vWk))}</b>${kembar(prev[0])?`, dan sehari sebelumnya adalah tanggal kembar ${labelKembar(prev[0])} jadi penurunan dari sana wajar`:''}. Creator aktif ${wk[4]} → ${last[4]}.`);
+  const brPos = B.filter(b=>b[0]!=='Tanpa brand' && Number(b[5])>0);
+  const jatuh = brPos.map(b=>[b[0], b[1]-b[5]]).sort((a,b)=>a[1]-b[1])[0];
+  if (jatuh && jatuh[1] < 0){
+    const pTurun = D.turun.find(p=>p[1]===jatuh[0]);
+    ins.push(`<b>${esc(jatuh[0])} turun paling dalam</b> (−${rp(-jatuh[1])})${pTurun ? `, terutama ${esc(pTurun[0].slice(0,60))}` : ''}.`);
+  }
+  if (tot) ins.push(`<b>${pct(share)} GMV datang dari 5 creator.</b> ${share >= .4 ? 'Kalau satu dari mereka libur, angka harian langsung jatuh.' : 'Penjualan cukup tersebar.'}`);
+  if (S.length) ins.push(`<b>${esc(S[0][0])} punya ${S[0][1]} creator yang menunggu sampel</b>, terlama ${S[0][2]} hari.`);
+  const tb = B.find(b=>b[0]==='Tanpa brand');
+  if (tb && tot && tb[1]/tot >= .02) ins.push(`<b>${rp(tb[1])} datang dari produk tanpa brand di website.</b> Ini peluang untuk tim AE.`);
+  if (S.length) act.push(`Tagih ${esc(S[0][0])} kirim ${S[0][1]} sampel yang tertahan, mulai yang sudah ${S[0][2]} hari.`);
+  if (D.hilang.length) act.push(`Hubungi ${D.hilang.length} creator rutin yang tidak jualan, prioritaskan ${D.hilang.slice(0,2).map(c=>esc(c[0]) + ' (' + esc(c[2]) + ')').join(' dan ')}.`);
+  const naikB = D.naik[0];
+  if (naikB) act.push(`Dorong creator ${esc(naikB[1])} ke produk yang sedang naik: ${esc(naikB[0].slice(0,60))}.`);
+  $('analisa').innerHTML = ins.map(x=>`<div>${x}</div>`).join('') || kosong('Belum ada yang perlu dicatat.');
+  $('langkah').innerHTML = act.map(x=>`<li>${x}</li>`).join('') || '<li>Tidak ada langkah mendesak.</li>';
+}
+muat();
+</script>
+</body>
+</html>
