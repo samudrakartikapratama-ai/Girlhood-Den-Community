@@ -276,18 +276,18 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:14px;color:var(--ink)
     <div id="fm-list"><p class="empty">Belum ada data. Upload file ekspor pertama di atas.</p></div>
   </section>
   <section class="card" id="pg" aria-labelledby="pg-judul">
-    <h2 id="pg-judul">Pemegang creator</h2>
-    <p class="hint">Semua creator terdaftar di Girlhood Den dan yang jualan lewat link Saturnine. Pilih siapa yang pegang tiap creator. Panduan: GMV Rp50 jt+ per bulan → top creator, di bawah itu → komunitas. Penjualan creator masuk ke target orang yang memegangnya. Pemegang juga yang bertanggung jawab kalau ada sampel macet atau keluhan.</p>
+    <h2 id="pg-judul">Pegangan creator</h2>
+    <p class="hint">Semua creator terdaftar di Girlhood Den dan yang jualan lewat link Saturnine. Pilih siapa yang pegang tiap creator. Panduan: GMV Rp50 jt+ per bulan → top creator, di bawah itu → komunitas. Penjualan creator masuk ke target orang yang memegangnya. Yang pegang juga yang bertanggung jawab kalau ada sampel macet atau keluhan.</p>
     <div class="pg-rekap" id="pg-rekap" aria-live="polite"></div>
     <div class="pg-pindah" id="pg-pindah" hidden>
       <span>Handover: pindahkan semua creator</span>
-      <select id="pg-dari" class="fm-st" aria-label="Dari pemegang"></select>
+      <select id="pg-dari" class="fm-st" aria-label="Dari pegangan"></select>
       <span>ke</span>
-      <select id="pg-ke" class="fm-st" aria-label="Ke pemegang"></select>
+      <select id="pg-ke" class="fm-st" aria-label="Ke pegangan"></select>
       <button type="button" class="btn sek" id="pg-pindah-btn">Pindahkan</button>
     </div>
     <div class="fm-bar">
-      <div class="filters" id="pg-filter" role="group" aria-label="Filter pemegang"></div>
+      <div class="filters" id="pg-filter" role="group" aria-label="Filter pegangan"></div>
       <input id="pg-cari" class="rh-cari" type="search" placeholder="Cari @username" aria-label="Cari creator">
     </div>
     <div id="pg-list" aria-live="polite"><p class="empty">Memuat…</p></div>
@@ -1139,8 +1139,8 @@ function renderPg(){
   const list = PG.list.filter(c => cocok(c) && (!q || c.u.includes(q) || String(c.nama || "").toLowerCase().includes(q)));
   const box = $("pg-list");
   if (!PG.list.length){ box.replaceChildren(el("p","empty","Belum ada creator terdaftar atau yang jualan.")); return; }
-  if (!list.length){ box.replaceChildren(el("p","empty", PG.filter === "belum" && !q ? "Semua creator sudah ada pemegangnya." : "Tidak ada yang cocok.")); return; }
-  const kepala = el("div","pg kepala"); [["Creator"],["GMV bulan ini","num"],["GMV bulan lalu","num"],["Pemegang"]].forEach(([t, c]) => kepala.appendChild(el("span", c || null, t)));
+  if (!list.length){ box.replaceChildren(el("p","empty", PG.filter === "belum" && !q ? "Semua creator sudah ada pegangannya." : "Tidak ada yang cocok.")); return; }
+  const kepala = el("div","pg kepala"); [["Creator"],["GMV bulan ini","num"],["GMV bulan lalu","num"],["Pegangan"]].forEach(([t, c]) => kepala.appendChild(el("span", c || null, t)));
   box.replaceChildren(kepala);
   for (const c of list.slice(0, PG.tampil)){
     const r = el("div","pg");
@@ -1149,7 +1149,7 @@ function renderPg(){
     if (c.baru) nm.appendChild(el("span","pg-baru","baru daftar"));
     const ket = [c.nama, c.daftar ? null : "belum daftar di website", c.p && c.oleh ? "diatur " + c.oleh : null].filter(Boolean).join(" · ");
     if (ket) nm.appendChild(el("small", null, ket));
-    const st = document.createElement("select"); st.className = "fm-st"; st.setAttribute("aria-label", "Pemegang @" + c.u);
+    const st = document.createElement("select"); st.className = "fm-st"; st.setAttribute("aria-label", "Pegangan @" + c.u);
     const pilihan = c.p && !aktif.some(p => p.kunci === c.p) ? [...aktif, ...PG.opsi.filter(p => p.kunci === c.p)] : aktif;
     isiPilihan(st, pilihan, "— Belum"); st.value = c.p || "";
     st.onchange = async () => {
