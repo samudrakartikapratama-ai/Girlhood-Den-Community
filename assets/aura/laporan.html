@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&display=swap" rel="stylesheet">
 <style>
-.viz-root{
+:root{
   color-scheme:dark;
   --void:#000000; --surface-1:#141116; --surface-2:#1d1920; --line:#2c2630;
   --text-primary:#f6efe9; --text-secondary:#a59ca8; --text-muted:#7c7380;
@@ -15,13 +15,14 @@
   --up:#3ecf8e; --down:#ff8f9c; --warn:#f2b94b;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--void);font-family:'Geist',system-ui,sans-serif;color:var(--text-primary)}
+html,body{background:transparent}
+body{margin:0;font-family:'Geist',system-ui,sans-serif;color:var(--text-primary)}
 .viz-root{color:var(--text-primary);max-width:720px;margin:0 auto;padding:20px 16px 64px}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
 .top h1{color:var(--text-primary);margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}
 .top p{margin:4px 0 0;font-size:13px;color:var(--text-secondary)}
 .tag{flex:none;font-size:12px;padding:6px 10px;border-radius:999px;background:var(--surface-2);color:var(--warn)}
-.card{background:var(--surface-1);border-radius:20px;padding:18px 16px;margin-bottom:12px}
+.card{background:rgba(20,17,22,.88);border-radius:20px;padding:18px 16px;margin-bottom:12px}
 .card h2{margin:0 0 4px;font-size:15px;font-weight:600}
 .card .sub{margin:0 0 14px;font-size:13px;color:var(--text-secondary);line-height:1.45}
 .hero-num{font-size:44px;font-weight:600;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}

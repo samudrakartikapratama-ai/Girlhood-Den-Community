@@ -5,3 +5,6 @@
 --   aura_staff.tim ('tap'|'mcn', bawaan 'tap'); kantor_chat.model (model AI yang menjawab)
 --   jarvis_saya() ikut mengembalikan 'tim' (pimpinan untuk CEO/COO)
 --   aura_laporan_harian(p_tanggal date): JSON laporan harian, hanya untuk staf internal tim TAP dan pimpinan.
+-- Tambahan (aura_laporan_harian_simpan): laporan dihitung cron tiap jam (menit 7) untuk H-1 dan H-2 lalu disimpan di
+-- aura_laporan_harian_simpan; aura_laporan_harian() hanya membaca simpanan (hitung sekali kalau tanggal lama belum ada).
+-- Sebab: hitungan langsung bisa >8 detik saat cache database dingin dan kena statement_timeout role authenticated.
