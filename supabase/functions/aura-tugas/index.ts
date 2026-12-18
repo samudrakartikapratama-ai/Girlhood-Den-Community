@@ -1,8 +1,8 @@
 // Jadwal kerja harian Aura (dipanggil cron database, kunci rahasia dari Vault):
-//  pagi   08.00 WIB  buat tugas dari data + kirim DM Lark ke tiap orang (KPI + tugas hari ini)
-//  ingat  16.25 WIB  ingatkan yang belum setor
+//  pagi   08.00 WIB  buat tugas dari data (tampil di menu Tugas Aura, tanpa Lark)
+//  ingat  16.25 WIB  pengingat setor tampil di Aura, tanpa Lark
 //  rekap  17.00 WIB  rekap ke skp & Gabriella: siapa setor, tugas selesai, opsi, progres KPI
-//  senin  08.30 WIB  (Senin) daftar brand yang tidak merespons request sampel ke skp & AE
+//  senin  08.30 WIB  (Senin) daftar brand yang tidak merespons request sampel ke skp
 //  sore   17.00 WIB  analisa laporan harian tim (hasil, kekurangan, rekomendasi, blind spot) ke skp & Gabriella; { uji: true, tanggal? } = hanya teks
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -44,21 +44,6 @@ async function kirim(jenis: string, openId: string, nama: string, teks: string) 
   }
 }
 
-// Satu baris ringkas per item data tugas
-function baris(x: any): string {
-  const nama = x.username ? "@" + x.username : x.brand || x.nama || "";
-  const info: string[] = [];
-  if (x.nama && x.username) info.push(x.nama);
-  if (x.brand && x.nama) info.push(x.brand);
-  if (x.gmv7_jt !== undefined) info.push(`7 hari ${x.gmv7_jt} jt (sebelumnya ${x.gmv_sebelum_jt} jt)`);
-  if (x.hari_tidak_jualan !== undefined) info.push(`${x.hari_tidak_jualan} hari tidak jualan, 30 hari ${x.gmv30_jt} jt`);
-  if (x.hari_sejak_terima !== undefined) info.push(`sampel sampai ${x.hari_sejak_terima} hari lalu`);
-  if (x.menunggu !== undefined) info.push(`${x.menunggu} request menunggu, terlama ${x.paling_lama_hari} hari${x.pic_nama ? ", PIC " + x.pic_nama : ""}`);
-  if (x.jumlah !== undefined) info.push(`${x.jumlah} sampel belum ada info kirim`);
-  if (x.sudah_tutorial === false) info.push("belum tutorial");
-  return "   • " + nama + (info.length ? " — " + info.join(", ") : "");
-}
-
 async function orangAktif() {
   const { data } = await db.from("aura_staff").select("staff_id, jalur, lark_open_id, kpi_target, internal_staff!inner(nama, is_active)").eq("aktif_tugas", true);
   return (data || []).filter((x: any) => x.internal_staff?.is_active && x.lark_open_id).map((x: any) => ({ ...x, nama: x.internal_staff.nama }));
@@ -77,33 +62,17 @@ async function kpiTeks(o: any): Promise<string> {
   return `KPI GMV kamu bulan ini: ${rp(k.aktual)} dari ${rp(k.target)} (${k.persen}%). Proyeksi akhir bulan ${rp(k.proyeksi)} → ${status}. Perlu ${rp(k.perlu_per_hari)}/hari.`;
 }
 
+// Tugas pagi dan pengingat 16.30 tampil di dalam Aura (menu Tugas), tidak dikirim lewat Lark:
+// tim didorong bekerja lewat Aura. Lark hanya untuk laporan sore ke pimpinan.
 async function pagi() {
   const tgl = hariIni();
   const { data: n, error } = await db.rpc("aura_buat_tugas", { p_tanggal: tgl });
   if (error) throw new Error("buat tugas: " + error.message);
-  if (!n && ![1, 2, 3, 4, 5].includes(new Date(tgl + "T12:00:00+07:00").getUTCDay())) return ["akhir pekan"];
-  const hasil: string[] = [];
-  for (const o of await orangAktif()) {
-    const { data: tugas } = await db.from("aura_tugas").select("urut, judul, detail, data").eq("staff_id", o.staff_id).eq("tanggal", tgl).order("urut");
-    if (!tugas?.length) continue;
-    const kpi = await kpiTeks(o);
-    const isi = tugas.map((t: any, i: number) => `${i + 1}) ${t.judul}\n   ${t.detail}` + ((t.data || []).length ? "\n" + t.data.map(baris).join("\n") : "")).join("\n\n");
-    const teks = `Aura · Pagi ${o.nama}!\n\n${kpi ? kpi + "\n\n" : ""}TUGAS HARI INI\n\n${isi}\n\nJam 16.30 setor ke Aura (${URL_AURA}): ceritakan hasil tiap tugas, kendalanya, dan OPSI solusimu. Boleh lewat suara.`;
-    hasil.push(await kirim("pagi", o.lark_open_id, o.nama, teks));
-  }
-  return hasil;
+  return [`tugas dibuat: ${n ?? 0}`];
 }
 
 async function ingat() {
-  const tgl = hariIni(), hasil: string[] = [];
-  for (const o of await orangAktif()) {
-    const { data: t } = await db.from("aura_tugas").select("dilapor_at").eq("staff_id", o.staff_id).eq("tanggal", tgl);
-    if (!t?.length) continue;
-    const belum = t.filter((x: any) => !x.dilapor_at).length;
-    if (!belum) continue;
-    hasil.push(await kirim("ingat", o.lark_open_id, o.nama, `Aura · ${o.nama}, waktunya setor. Masih ${belum} dari ${t.length} tugas hari ini belum dilaporkan.\nBuka ${URL_AURA} → ngomong ke Aura atau tab Tugas. Rekap dikirim ke skp & Bu Gabriella jam 17.00.`));
-  }
-  return hasil;
+  return ["pengingat 16.30 tampil di Aura"];
 }
 
 async function penerimaPimpinan(): Promise<{ nama: string; open_id: string }[]> {
@@ -209,10 +178,8 @@ async function senin() {
   const isi = daftar.length
     ? daftar.map((b, i) => `${i + 1}) ${b.brand}: ${b.diabaikan} request hangus/menunggu dari ${b.total} (7 hari terakhir)${b.pic_nama ? ", PIC " + b.pic_nama : ""}`).join("\n")
     : "Tidak ada brand yang mengabaikan request minggu lalu.";
-  const teks = `Aura · Brand yang tidak merespons request sampel (7 hari terakhir)\n\n${isi}\n\nAE: hubungi PIC-nya minggu ini, minta approve/tolak dengan alasan, dan tawarkan aturan approve otomatis.`;
-  const penerima = [...await penerimaPimpinan()].filter((p) => /skp/i.test(p.nama));
-  const { data: ae } = await db.from("aura_staff").select("lark_open_id, internal_staff!inner(nama, is_active)").eq("jalur", "ae").eq("aktif_tugas", true);
-  for (const a of (ae || []) as any[]) if (a.lark_open_id && a.internal_staff?.is_active) penerima.push({ nama: a.internal_staff.nama, open_id: a.lark_open_id });
+  const teks = `Aura · Brand yang tidak merespons request sampel (7 hari terakhir)\n\n${isi}\n\nBD sudah mendapat daftar ini di tugas paginya di Aura.`;
+  const penerima = [...await penerimaPimpinan()].filter((p) => /skp/i.test(p.nama)); // BD melihat daftar yang sama di tugas paginya
   const hasil: string[] = [];
   for (const p of penerima) hasil.push(await kirim("senin", p.open_id, p.nama, teks));
   return hasil;
