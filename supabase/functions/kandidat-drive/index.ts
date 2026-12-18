@@ -78,10 +78,10 @@ async function folderKandidat(k: { id: string; nama: string; angkatan: number; d
 }
 
 const acak = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
-const halaman = (judul: string, isi: string) => new Response(
-  `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${judul}</title>` +
-  `<body style="background:#000;color:#f6efe9;font:16px/1.5 system-ui;padding:40px 24px;max-width:480px;margin:auto"><h1 style="font-size:22px">${judul}</h1><p>${isi}</p></body>`,
-  { headers: { "content-type": "text/html; charset=utf-8" } });
+// Supabase menampilkan HTML dari fungsi sebagai teks polos, jadi hasil izin ditulis sebagai teks biasa
+// dan kalau berhasil langsung dikembalikan ke Aura.
+const halaman = (judul: string, isi: string) => new Response(`${judul}\n\n${isi}\n`, { headers: { "content-type": "text/plain; charset=utf-8" } });
+const keAura = () => new Response(null, { status: 302, headers: { location: "https://girlhoodden.com/aura.html" } });
 
 // Google mengarahkan kembali ke sini setelah skp menekan Izinkan.
 async function terimaIzin(url: URL) {
@@ -104,7 +104,7 @@ async function terimaIzin(url: URL) {
   const { data: ada } = await db.from("mcn_google").select("folder_id").eq("id", 1).single();
   const folder = ada?.folder_id || await buatFolder(FOLDER_INDUK);
   await db.from("mcn_google").update({ refresh_token: j.refresh_token, email, folder_id: folder, oauth_state: null, diperbarui_at: new Date().toISOString() }).eq("id", 1);
-  return halaman("Drive tersambung", `Video dan foto kandidat akan masuk ke folder "${FOLDER_INDUK}" di ${EMAIL_DRIVE}. Tab ini boleh ditutup.`);
+  return keAura();
 }
 
 Deno.serve(async (req) => {
