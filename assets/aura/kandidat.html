@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kandidat MCN · Aura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --s1:#141116; --s2:#1d1920; --line:#2c2630;
+  --t1:#f6efe9; --t2:#a59ca8; --t3:#7c7380;
+  --em:#ff5a1f; --co:#ffd7a1; --ok:#3ecf8e; --bad:#ff8f9c; --warn:#f2b94b;
+  --ease:cubic-bezier(.23,1,.32,1);
+}
+*{box-sizing:border-box}
+html,body{background:transparent}
+body{margin:0;font-family:'Geist',system-ui,sans-serif;color:var(--t1);font-size:15px;line-height:1.45}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 72px}
+h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.01em}
+h2{margin:0 0 4px;font-size:16px;font-weight:600}
+.sub{margin:4px 0 0;font-size:13px;color:var(--t2)}
+.card{background:rgba(20,17,22,.88);border-radius:20px;padding:16px;margin-top:12px}
+.row{display:flex;align-items:center;gap:12px}
+.between{justify-content:space-between}
+.av{width:44px;height:44px;border-radius:50%;background:#3a221a;color:var(--co);display:flex;align-items:center;justify-content:center;font-weight:600;flex:none;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.nm{font-weight:600}
+.meta{font-size:13px;color:var(--t2)}
+.pill{font-size:12px;padding:5px 10px;border-radius:999px;background:var(--s2);color:var(--t2);white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.em{color:var(--co)}
+.kand{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:inherit;font:inherit;text-align:left}
+.kand:first-of-type{border-top:0}
+.kand .isi{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:0;background:var(--em);color:#1a0f0b;font:600 15px 'Geist',sans-serif;cursor:pointer;transition:transform .12s var(--ease),opacity .15s}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.45;cursor:default}
+.btn.dua{background:var(--s2);color:var(--t1)}
+.btn.ok{background:var(--ok);color:#0f2a1c}
+.btn.penuh{width:100%}
+.btns{display:flex;gap:10px;margin-top:14px}
+.btns .btn{flex:1}
+.link{background:none;border:0;color:var(--co);font:500 14px 'Geist',sans-serif;cursor:pointer;padding:6px 0}
+label.f{display:block;margin-top:12px;font-size:13px;color:var(--t2)}
+input[type=text],input[type=number],input[type=date],textarea,select{display:block;width:100%;margin-top:6px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--t1);font:15px 'Geist',sans-serif}
+textarea{min-height:76px;resize:vertical}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--co);outline-offset:2px}
+.skala{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:6px}
+.pil{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--s2);color:var(--t1);font:600 16px 'Geist',sans-serif;cursor:pointer;transition:background-color .12s,color .12s,transform .12s var(--ease)}
+.pil:active{transform:scale(.95)}
+.pil[aria-pressed=true]{background:var(--em);border-color:var(--em);color:#1a0f0b}
+.pilihan{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.pilihan .pil{flex:1;font-size:14px;padding:0 10px}
+.poin-ket{display:block;font-size:12px;color:var(--t3);margin-top:2px}
+.cek{display:flex;gap:12px;align-items:center;padding:10px 0;cursor:pointer}
+.cek input{width:22px;height:22px;accent-color:var(--ok)}
+.bar{height:10px;border-radius:999px;background:var(--s2);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--em);border-radius:999px;width:0;transition:width .2s linear}
+.hari{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}
+.hari .pil{font-size:14px}
+.hari .pil[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#0f2a1c}
+.wa{white-space:pre-wrap;background:var(--s2);border-radius:12px;padding:12px;font-size:14px;margin-top:8px}
+.nilai{border-top:1px solid var(--line);padding:10px 0;font-size:14px}
+.nilai:first-child{border-top:0}
+.kosong{color:var(--t2);font-size:14px;padding:6px 0}
+.galat{color:var(--bad);font-size:14px;margin-top:10px}
+.info{background:rgba(242,185,75,.1);color:var(--warn);border-radius:14px;padding:12px 14px;font-size:14px;margin-top:12px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.kembali{background:none;border:0;color:var(--t2);font:500 14px 'Geist',sans-serif;cursor:pointer;padding:0 0 12px}
+.live{display:grid;grid-template-columns:70px 1fr 64px;gap:10px;align-items:center;font-size:13px;padding:6px 0;color:var(--t2)}
+.live b{color:var(--t1);font-weight:500;text-align:right}
+#pesan{position:fixed;left:50%;bottom:20px;transform:translate(-50%,16px);opacity:0;background:#241d27;color:var(--t1);padding:12px 16px;border-radius:14px;font-size:14px;transition:opacity .18s,transform .2s var(--ease);pointer-events:none;max-width:90vw}
+#pesan.tampil{opacity:1;transform:translate(-50%,0)}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap" id="isi" aria-live="polite"><p class="meta">Memuat kandidat…</p></div>
+<div id="pesan" role="status"></div>
+<input type="file" id="f-foto" accept="image/*" capture="user" class="hidden">
+<input type="file" id="f-video" accept="video/*" capture="user" class="hidden">
+<input type="file" id="f-galeri" accept="video/*" class="hidden">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_SB = 'https://ovfwbjeotrhkzjaxpuwq.supabase.co';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92ZndiamVvdHJoa3pqYXhwdXdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4MzkyODAsImV4cCI6MjEwMDQxNTI4MH0.bdnC6isw4c5qynm3xwqCEs8uvuabkKDKWbQel0R602E';
+const sb = supabase.createClient(URL_SB, ANON, { auth: { storageKey: 'aura-auth' } }); // sesi Aura
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const hariIni = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+const tglPendek = s => { const [y,m,d] = String(s).slice(0,10).split('-').map(Number); const x = new Date(Date.UTC(y,m-1,d)); return HARI[x.getUTCDay()] + ', ' + d + ' ' + BLN[m-1]; };
+const rp = v => { v = Number(v)||0; return 'Rp' + (v >= 1e6 ? (v/1e6).toFixed(1).replace('.',',') + ' jt' : v >= 1e3 ? Math.round(v/1e3) + ' rb' : Math.round(v)); };
+const angka1 = v => v == null ? '–' : String(v).replace('.', ',');
+const inisial = n => String(n||'').split(/\s+/).map(x => x[0]).join('').slice(0,2).toUpperCase();
+
+const JALUR = { gathering: 'Gathering', audisi: 'Audisi di Solo', affiliator: 'Affiliator di Solo' };
+const STATUS = { audisi: ['Audisi','em'], rekap: ['Menunggu Leader','warn'], bootcamp: ['Bootcamp','em'], rapor: ['Rapor ke Leader','warn'],
+  percobaan: ['Percobaan','em'], rapor_akhir: ['Rapor akhir ke Leader','warn'], kontrak: ['Kontrak','ok'], komunitas: ['Komunitas',''] };
+const FIRASAT = { bakal_jadi: 'Bakal jadi', ragu: 'Ragu', belum: 'Belum' };
+const POIN = {
+  obrolan: [['luwes','Luwes ngobrol','ngobrol tanpa kaku, bisa ditanya balik'], ['paham','Paham TikTok','tahu tren dan istilah jualan live'], ['semangat','Semangat','mata hidup saat cerita']],
+  kamera: [['jelas','Jelas bicara','suara dan kalimat mudah ditangkap'], ['jual','Jualan barang','sebut manfaat, harga, ajakan beli'], ['nyaman','Nyaman di kamera','tidak kaku, berani menatap kamera']],
+};
+const GALAT = {
+  BUKAN_AKSES: 'Akunmu belum terdaftar di tim MCN. Minta Leader menambahkan.',
+  PERLU_PASSKEY: 'Sesi Aura perlu diverifikasi ulang. Keluar lalu masuk lagi dengan passkey.',
+  TAHAP_SUDAH_LEWAT: 'Kandidat ini sudah pindah tahap. Muat ulang halaman.',
+  TIDAK_MENUNGGU: 'Kandidat ini sudah diputuskan. Muat ulang halaman.',
+  POIN_TIDAK_VALID: 'Nilai harus 1 sampai 5 untuk semua poin.',
+  BUKTI_KOSONG: 'Tulis buktinya dulu, misalnya nomor live atau menit video.',
+};
+const bacaGalat = e => { const m = String(e?.message || e || ''); return GALAT[Object.keys(GALAT).find(k => m.includes(k))] || m || 'Gagal, coba lagi.'; };
+
+let data = null, akses = null, tanggalAudisi = hariIni(), layar = { nama: 'daftar' };
+const foto = {}; // cache foto untuk Leader
+
+function kabar(t){ const p = $('pesan'); p.textContent = t; p.classList.add('tampil'); clearTimeout(kabar.t); kabar.t = setTimeout(() => p.classList.remove('tampil'), 2600); }
+async function rpc(nama, arg){ const { data: d, error } = await sb.rpc(nama, arg); if (error) throw error; return d; }
+async function fungsi(body){
+  const { data: s } = await sb.auth.getSession();
+  if (!s?.session) throw new Error('Masuk Aura dulu.');
+  const r = await fetch(URL_SB + '/functions/v1/kandidat-drive', { method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + s.session.access_token }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.galat || 'Gagal, coba lagi.');
+  return j;
+}
+
+async function muat(){
+  try { data = await rpc('mcn_ringkas'); akses = data.akses; tampil(); }
+  catch (e) { $('isi').innerHTML = `<h1>Kandidat</h1><div class="info">${esc(bacaGalat(e))}</div>`; }
+}
+function tampil(){ ({ daftar: tampilDaftar, tambah: tampilTambah, detail: tampilDetail, hasil: tampilHasil })[layar.nama](); scrollTo(0, 0); }
+function ke(nama, x = {}){ layar = { nama, ...x }; tampil(); }
+
+// ---------- daftar ----------
+function bannerDrive(){
+  if (data.drive) return '';
+  return akses === 'pimpinan'
+    ? `<div class="info">Drive belum disambungkan, jadi foto dan video belum bisa diunggah.<div class="btns"><button class="btn" id="hubung">Sambungkan Drive</button></div></div>`
+    : `<div class="info">Leader belum menyambungkan Drive, jadi foto dan video belum bisa diunggah. Nilai tetap bisa diisi.</div>`;
+}
+function kartuKandidat(k, ket){
+  const [st, warna] = STATUS[k.status] || [k.status, ''];
+  return `<button class="kand" data-buka="${k.id}"><span class="av" data-foto="${k.ada_foto && akses === 'pimpinan' ? k.id : ''}">${esc(inisial(k.nama))}</span>
+    <span class="isi"><span class="nm">${esc(k.nama)}</span><br><span class="meta">${esc(ket ?? (JALUR[k.jalur] + ' · angkatan ' + k.angkatan))}</span></span>
+    <span class="pill ${warna}">${st}</span></button>`;
+}
+function tugasSaya(k){
+  const t = [];
+  if (!k.saya_obrolan) t.push('isi nilai obrolan');
+  if (!k.video) t.push('rekam tes kamera'); else if (!k.saya_kamera) t.push('isi nilai tes kamera');
+  return t.length ? 'Tugasmu: ' + t.join(', ') : 'Nilaimu sudah lengkap';
+}
+function tampilDaftar(){
+  const ks = data.kandidat;
+  const hari = ks.filter(k => k.tanggal_audisi === tanggalAudisi && k.status === 'audisi');
+  const tunggu = ks.filter(k => ['rekap','rapor','rapor_akhir'].includes(k.status));
+  const jalan = ks.filter(k => ['bootcamp','percobaan'].includes(k.status));
+  const selesai = ks.filter(k => ['kontrak','komunitas'].includes(k.status));
+  const jadwal = [...new Set(ks.filter(k => k.status === 'audisi').map(k => k.tanggal_audisi))].sort();
+  const persiapan = JSON.parse(localStorage.getItem('mcn-siap-' + tanggalAudisi) || '{}');
+  const hp = localStorage.getItem('mcn-hp') || '';
+  $('isi').innerHTML = `
+    <div class="top"><div><h1>Kandidat</h1><p class="sub">${akses === 'pimpinan' ? 'Kamu melihat sebagai Leader' : 'Isi tepat waktu, Leader yang memutuskan'}</p></div>
+      <button class="btn" id="tambah">Tambah kandidat</button></div>
+    ${bannerDrive()}
+    <section class="card">
+      <div class="row between"><h2>Audisi</h2><input type="date" id="tgl" value="${tanggalAudisi}" aria-label="Tanggal audisi" style="width:auto;margin:0"></div>
+      ${jadwal.length ? `<p class="meta">Jadwal audisi: ${jadwal.map(t => `<button class="link" data-tgl="${t}">${tglPendek(t)}</button>`).join(' · ')}</p>` : ''}
+      ${hari.length ? hari.map(k => kartuKandidat(k, tugasSaya(k))).join('') : `<p class="kosong">Belum ada kandidat untuk ${tglPendek(tanggalAudisi)}. Tekan Tambah kandidat saat mereka datang.</p>`}
+      ${hari.length ? `<div class="btns"><button class="btn dua" id="hasil">Lihat hasil hari ini</button></div>` : ''}
+    </section>
+    <section class="card">
+      <h2>Persiapan ${tglPendek(tanggalAudisi)}</h2>
+      ${[['cas','HP kantor dicas penuh'],['login','Sudah masuk Aura di HP yang dipakai'],['alat','Ring light dan tempat ngobrol siap']].map(([k,t]) =>
+        `<label class="cek"><input type="checkbox" data-siap="${k}" ${persiapan[k] ? 'checked' : ''}> ${t}</label>`).join('')}
+      <label class="f">HP ini<select id="hp"><option value="">Pilih HP</option>${['HP kantor 1','HP kantor 2','HP pribadi'].map(x => `<option ${hp === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+    </section>
+    <section class="card"><h2>Menunggu Leader</h2>
+      ${tunggu.length ? tunggu.map(k => kartuKandidat(k, (k.menunggu?.saran === 'lanjut' ? 'Saran tim: lanjut' : 'Saran tim: berhenti') + (k.menunggu?.bukti ? ' · ' + k.menunggu.bukti : ''))).join('') : '<p class="kosong">Tidak ada yang menunggu keputusan.</p>'}
+    </section>
+    <section class="card"><h2>Bootcamp dan percobaan</h2>
+      ${jalan.length ? jalan.map(k => kartuKandidat(k)).join('') : '<p class="kosong">Belum ada kandidat di tahap ini.</p>'}
+    </section>
+    ${selesai.length ? `<section class="card"><h2>Sudah selesai</h2>${selesai.map(k => kartuKandidat(k)).join('')}</section>` : ''}`;
+  $('tambah').onclick = () => ke('tambah');
+  $('tgl').onchange = e => { tanggalAudisi = e.target.value || hariIni(); tampilDaftar(); };
+  document.querySelectorAll('[data-tgl]').forEach(b => b.onclick = () => { tanggalAudisi = b.dataset.tgl; tampilDaftar(); });
+  document.querySelectorAll('[data-buka]').forEach(b => b.onclick = () => ke('detail', { id: b.dataset.buka }));
+  document.querySelectorAll('[data-siap]').forEach(c => c.onchange = () => { persiapan[c.dataset.siap] = c.checked; localStorage.setItem('mcn-siap-' + tanggalAudisi, JSON.stringify(persiapan)); });
+  $('hp').onchange = e => localStorage.setItem('mcn-hp', e.target.value);
+  if ($('hasil')) $('hasil').onclick = () => ke('hasil');
+  if ($('hubung')) $('hubung').onclick = hubungkanDrive;
+  muatFoto();
+}
+async function hubungkanDrive(){
+  try { const { url } = await fungsi({ aksi: 'hubungkan' }); window.open(url, '_blank', 'noopener'); kabar('Pilih akun perusahaan, lalu tekan Izinkan. Setelah itu muat ulang halaman ini.'); }
+  catch (e) { kabar(bacaGalat(e)); }
+}
+async function muatFoto(){
+  for (const el of document.querySelectorAll('[data-foto]')) {
+    const id = el.dataset.foto; if (!id) continue;
+    try { foto[id] = foto[id] || (await fungsi({ aksi: 'lihat', kandidat_id: id, gambar: true })).data; el.innerHTML = `<img alt="" src="${foto[id]}">`; } catch { /* inisial tetap tampil */ }
+  }
+}
+
+// ---------- tambah ----------
+function tampilTambah(){
+  $('isi').innerHTML = `<button class="kembali" id="kembali">‹ Kandidat</button><h1>Kandidat baru</h1><p class="sub">Isi saat kandidat datang, sekitar 2 menit per orang</p>
+    <section class="card">
+      <button class="btn dua penuh" id="ambil-foto">Foto wajah kandidat</button><p class="meta" id="ket-foto">Foto wajah, bukan KTP. Tersimpan di Drive perusahaan.</p>
+      <label class="f">Nama<input type="text" id="nama" maxlength="80" autocomplete="off"></label>
+      <label class="f">Umur<input type="number" id="umur" min="15" max="60" inputmode="numeric"></label>
+      <label class="f">Akun TikTok<input type="text" id="tiktok" maxlength="60" placeholder="@namaakun" autocomplete="off"></label>
+      <label class="f">Datang dari</label><div class="pilihan" id="jalur">${Object.entries(JALUR).map(([k,t]) => `<button class="pil" data-v="${k}" aria-pressed="false">${t}</button>`).join('')}</div>
+      <div class="row"><label class="f" style="flex:1">Tanggal audisi<input type="date" id="t-audisi" value="${tanggalAudisi}"></label>
+      <label class="f" style="width:110px">Angkatan<input type="number" id="angkatan" min="1" value="1" inputmode="numeric"></label></div>
+      <p class="galat" id="galat"></p>
+      <button class="btn penuh" id="simpan">Simpan kandidat</button>
+    </section>`;
+  let jalur = null, berkasFoto = null;
+  $('kembali').onclick = () => ke('daftar');
+  document.querySelectorAll('#jalur .pil').forEach(b => b.onclick = () => { jalur = b.dataset.v; document.querySelectorAll('#jalur .pil').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $('ambil-foto').onclick = () => { $('f-foto').value = ''; $('f-foto').click(); };
+  $('f-foto').onchange = async e => { const f = e.target.files[0]; if (!f) return; berkasFoto = await kecilkan(f); $('ket-foto').textContent = 'Foto siap. Terunggah setelah kandidat disimpan.'; $('ambil-foto').textContent = 'Ganti foto'; };
+  $('simpan').onclick = async () => {
+    const nama = $('nama').value.trim();
+    if (nama.length < 2) return ($('galat').textContent = 'Tulis nama kandidat.');
+    if (!jalur) return ($('galat').textContent = 'Pilih kandidat datang dari mana.');
+    $('simpan').disabled = true; $('galat').textContent = '';
+    try {
+      const id = await rpc('mcn_kandidat_tambah', { p: { nama, umur: $('umur').value, tiktok: $('tiktok').value, jalur, tanggal_audisi: $('t-audisi').value, angkatan: $('angkatan').value } });
+      tanggalAudisi = $('t-audisi').value || tanggalAudisi;
+      if (berkasFoto && data.drive) { $('simpan').textContent = 'Mengunggah foto…'; try { await unggah(id, 'foto', berkasFoto); } catch (e) { kabar('Kandidat tersimpan, tapi foto gagal diunggah: ' + bacaGalat(e)); } }
+      kabar('Kandidat tersimpan'); await muat(); ke('detail', { id });
+    } catch (e) { $('galat').textContent = bacaGalat(e); $('simpan').disabled = false; $('simpan').textContent = 'Simpan kandidat'; }
+  };
+}
+// foto diperkecil di HP sebelum diunggah (sisi terpanjang 900 px)
+function kecilkan(f){
+  return new Promise((ok, gagal) => {
+    const img = new Image(); img.onload = () => {
+      const s = Math.min(1, 900 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? ok(new File([b], 'foto.jpg', { type: 'image/jpeg' })) : gagal(new Error('Foto tidak terbaca')), 'image/jpeg', .85); URL.revokeObjectURL(img.src);
+    }; img.onerror = () => gagal(new Error('Foto tidak terbaca')); img.src = URL.createObjectURL(f);
+  });
+}
+
+// ---------- unggah ke Drive (langsung dari HP ke Google) ----------
+async function unggah(kandidatId, jenis, file, kemajuan){
+  const { url } = await fungsi({ aksi: 'unggah', kandidat_id: kandidatId, jenis, mime: file.type || 'video/mp4', ukuran: file.size });
+  const hasil = await new Promise((ok, gagal) => {
+    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('Content-Type', file.type || 'video/mp4');
+    x.upload.onprogress = e => kemajuan && e.lengthComputable && kemajuan(e.loaded / e.total);
+    x.onload = () => x.status >= 200 && x.status < 300 ? ok(JSON.parse(x.responseText)) : gagal(new Error('Unggahan ditolak Google (' + x.status + ')'));
+    x.onerror = () => gagal(new Error('Internet putus saat mengunggah. Video masih ada di HP, coba lagi lewat Pilih dari galeri.'));
+    x.send(file);
+  });
+  await fungsi({ aksi: 'selesai', kandidat_id: kandidatId, file_id: hasil.id, hp: localStorage.getItem('mcn-hp') || '' });
+}
+
+// ---------- detail ----------
+async function tampilDetail(){
+  $('isi').innerHTML = '<p class="meta">Memuat…</p>';
+  let d; try { d = await rpc('mcn_detail', { p_kandidat: layar.id }); } catch (e) { $('isi').innerHTML = `<div class="info">${esc(bacaGalat(e))}</div>`; return; }
+  const k = d.kandidat, [st, warna] = STATUS[k.status] || [k.status, ''];
+  const milikSaya = f => d.nilai.find(n => n.fase === f && n.saya);
+  const video = d.berkas.filter(b => b.jenis !== 'foto');
+  const tunggu = d.keputusan.find(x => !x.keputusan);
+  const putusan = [...d.keputusan].filter(x => x.keputusan).pop();
+  let h = `<button class="kembali" id="kembali">‹ Kandidat</button>
+    <div class="top"><div class="row"><span class="av" data-foto="${k.ada_foto && d.pimpinan ? k.id : ''}" style="width:56px;height:56px">${esc(inisial(k.nama))}</span>
+      <div><h1>${esc(k.nama)}</h1><p class="sub">${[k.umur ? k.umur + ' tahun' : '', k.tiktok, JALUR[k.jalur], 'audisi ' + tglPendek(k.tanggal_audisi)].filter(Boolean).map(esc).join(' · ')}</p></div></div>
+      <span class="pill ${warna}">${st}</span></div>`;
+  if (!k.ada_foto && data.drive && k.status === 'audisi') h += `<div class="btns"><button class="btn dua" id="ambil-foto">Tambah foto wajah</button></div>`;
+
+  if (k.status === 'audisi') {
+    h += formNilai('obrolan', 'Nilai obrolan kelompok', 'Isi sendiri, langsung setelah obrolan 30 menit selesai. Nilai rekanmu muncul setelah kamu menyimpan.', milikSaya('obrolan'));
+    h += `<section class="card"><h2>Tes kamera 2 menit</h2><p class="meta">Kandidat menjual barang miliknya sendiri. Satu masukan, lalu rekam ulang 30 detik.</p>
+      ${video.map(b => `<p class="meta">✓ ${b.jenis === 'ulang' ? 'Rekam ulang' : 'Tes kamera'} tersimpan · ${esc(b.hp || '')} · ${esc(b.oleh || '')}</p>`).join('')}
+      ${data.drive ? `<div class="btns"><button class="btn" id="rekam" data-j="${video.some(b => b.jenis === 'tes_kamera') ? 'ulang' : 'tes_kamera'}">${video.some(b => b.jenis === 'tes_kamera') ? 'Rekam ulang 30 detik' : 'Rekam tes kamera'}</button>
+      <button class="btn dua" id="galeri">Pilih dari galeri</button></div><div class="bar hidden" id="bar"><i></i></div><p class="meta" id="ket-unggah"></p>`
+      : '<p class="info">Rekam pakai kamera HP dulu. Unggah setelah Leader menyambungkan Drive.</p>'}
+    </section>`;
+    if (video.length) h += formNilai('kamera', 'Nilai tes kamera', 'Tulis satu masukan yang kamu berikan ke kandidat.', milikSaya('kamera'), true);
+  }
+  h += daftarNilai(d);
+  if (d.pimpinan && video.length) h += `<section class="card"><h2>Video</h2>${video.map(b => `<div class="row between nilai"><span>${b.jenis === 'ulang' ? 'Rekam ulang' : 'Tes kamera'} · ${esc(b.oleh || '')}</span><button class="link" data-lihat="${b.id}">Buka di Drive</button></div>`).join('')}</section>`;
+
+  if (tunggu) {
+    h += `<section class="card"><h2>${tunggu.tahap === 'rekap' ? 'Rekap audisi' : tunggu.tahap === 'rapor' ? 'Rapor bootcamp' : 'Rapor akhir percobaan'}</h2>
+      <p>Saran tim: <b>${tunggu.saran === 'lanjut' ? 'lanjut' : 'berhenti'}</b></p>${tunggu.bukti ? `<p class="meta">${esc(tunggu.bukti)}</p>` : ''}
+      ${d.pimpinan ? `<label class="f">Catatan untuk tim (boleh kosong)<textarea id="catatan" maxlength="500"></textarea></label>
+        <div class="btns"><button class="btn dua" data-putus="berhenti">Ke komunitas</button><button class="btn ok" data-putus="lanjut">Lanjut</button></div>`
+        : '<p class="meta">Menunggu jawaban Leader.</p>'}</section>`;
+  }
+  if (putusan && !tunggu) h += kartuWA(k, putusan);
+
+  if (k.status === 'bootcamp') {
+    h += `<section class="card"><h2>Bootcamp 7 hari</h2><p class="meta">Ketuk hari saat kandidat hadir live.</p>
+      <div class="hari">${[1,2,3,4,5,6,7].map(i => `<button class="pil" data-hari="${i}" aria-pressed="${!!d.hadir[i]}">${i}</button>`).join('')}</div></section>`;
+  }
+  if (['bootcamp','rapor','percobaan','rapor_akhir','kontrak'].includes(k.status)) h += kartuLive(d);
+  if (k.status === 'percobaan') h += kartuMingguan(d);
+  if (k.status === 'bootcamp' || k.status === 'percobaan') {
+    h += `<section class="card"><h2>${k.status === 'bootcamp' ? 'Rapor bootcamp' : 'Rapor akhir percobaan'}</h2>
+      <label class="f">Saran tim</label><div class="pilihan" id="saran"><button class="pil" data-v="lanjut" aria-pressed="false">Lanjut</button><button class="pil" data-v="berhenti" aria-pressed="false">Berhenti</button></div>
+      <label class="f">Buktinya (nomor live, menit video, atau angka)<textarea id="bukti" maxlength="1000" placeholder="Contoh: klik produk naik dari 9% ke 17%. Paling bagus di live ke-6 menit 12."></textarea></label>
+      <p class="galat" id="galat-rapor"></p><button class="btn penuh" id="kirim-rapor">Kirim rapor ke Leader</button></section>`;
+  }
+  $('isi').innerHTML = h;
+  pasangDetail(k, d);
+  muatFoto();
+}
+function formNilai(fase, judul, ket, punya, denganMasukan){
+  const p = punya?.poin || {};
+  return `<section class="card" data-form="${fase}"><h2>${judul}</h2><p class="meta">${ket}</p>
+    ${POIN[fase].map(([kunci, t, sub]) => `<label class="f">${t}<span class="poin-ket">${sub}</span></label><div class="skala" data-poin="${kunci}">${[1,2,3,4,5].map(v => `<button class="pil" data-v="${v}" aria-pressed="${p[kunci] == v}">${v}</button>`).join('')}</div>`).join('')}
+    <label class="f">Menurutmu dia bakal jadi?</label><div class="pilihan" data-firasat>${Object.entries(FIRASAT).map(([k,t]) => `<button class="pil" data-v="${k}" aria-pressed="${punya?.firasat === k}">${t}</button>`).join('')}</div>
+    <label class="f">Alasannya, satu kalimat<input type="text" data-alasan maxlength="300" value="${esc(punya?.alasan || '')}"></label>
+    ${denganMasukan ? `<label class="f">Masukan yang kamu berikan<input type="text" data-masukan maxlength="300" value="${esc(punya?.masukan || '')}" placeholder="Contoh: sebut harga lebih awal"></label>` : ''}
+    <p class="galat" data-galat></p><button class="btn penuh" data-simpan-nilai>${punya ? 'Perbarui nilai' : 'Simpan nilai'}</button></section>`;
+}
+function daftarNilai(d){
+  if (!d.nilai.length) return '';
+  return `<section class="card"><h2>Nilai yang masuk</h2>${d.nilai.map(n => `<div class="nilai"><div class="row between"><b>${n.fase === 'obrolan' ? 'Obrolan' : 'Tes kamera'} · ${esc(n.penilai)}${n.saya ? ' (kamu)' : ''}</b><span>${angka1(n.rata)}</span></div>
+    <div class="meta">Firasat: ${FIRASAT[n.firasat] || '–'}${n.alasan ? ', ' + esc(n.alasan) : ''}${n.masukan ? '<br>Masukan: ' + esc(n.masukan) : ''}</div></div>`).join('')}</section>`;
+}
+function kartuLive(d){
+  const live = d.live, maxKlik = Math.max(20, ...live.map(l => Number(l.klik) || 0));
+  return `<section class="card"><h2>Live di Lab Live</h2>
+    <p class="meta">Setiap live selesai, unggah file Export di menu Lab Live dan pilih host "${esc(d.kandidat.nama)} (kandidat MCN)".</p>
+    ${live.length ? `<div class="live" style="color:var(--t3)"><span>Tanggal</span><span>Klik produk</span><span style="text-align:right">GMV</span></div>` + live.map(l => `<div class="live"><span>${esc(tglPendek(l.tanggal).split(', ')[1])}</span>
+      <span>${l.klik == null ? (l.status === 'selesai' ? 'tidak ada data' : 'sedang diproses') : `<span style="display:flex;align-items:center;gap:8px"><span class="bar" style="margin:0;flex:1"><i style="width:${Math.round(Number(l.klik) / maxKlik * 100)}%"></i></span>${angka1(l.klik)}%</span>`}</span><b>${l.gmv == null ? '–' : rp(l.gmv)}</b></div>`).join('')
+      : '<p class="kosong">Belum ada live yang diunggah.</p>'}</section>`;
+}
+function kartuMingguan(d){
+  return `<section class="card"><h2>Laporan mingguan</h2><p class="meta">Dibuat otomatis tiap Senin pagi. Tambahkan satu hal yang diperbaiki minggu depan.</p>
+    ${d.mingguan.length ? d.mingguan.map(w => { const r = w.ringkasan || {}; const naik = Number(r.gmv) >= Number(r.gmv_sebelumnya);
+      return `<div class="nilai"><b>Minggu ${esc(tglPendek(w.minggu_mulai).split(', ')[1])}</b><div class="meta">${r.live || 0} live · GMV ${rp(r.gmv)} (${naik ? 'naik' : 'turun'} dari ${rp(r.gmv_sebelumnya)}) · klik produk ${angka1(r.klik)}%</div>
+      <input type="text" maxlength="300" data-perbaikan="${w.minggu_mulai}" value="${esc(w.perbaikan || '')}" placeholder="Satu perbaikan untuk minggu depan"></div>`; }).join('')
+      : '<p class="kosong">Laporan pertama muncul Senin depan.</p>'}</section>`;
+}
+function kartuWA(k, p){
+  const n = k.nama.split(' ')[0];
+  const teks = p.keputusan === 'berhenti'
+    ? `Halo ${n}, terima kasih sudah ikut ${p.tahap === 'rekap' ? 'audisi' : 'program'} Girlhood Den. Kali ini kamu belum lanjut, tapi kamu bisa gabung komunitas Girlhood Den untuk belajar affiliate dan ikut audisi berikutnya.`
+    : p.tahap === 'rekap' ? `Halo ${n}, selamat! Kamu lanjut ke bootcamp 7 hari Girlhood Den. Jadwal dan tempatnya kami kabari lewat chat ini ya.`
+    : p.tahap === 'rapor' ? `Halo ${n}, selamat, kamu lolos bootcamp! Mulai minggu ini kamu masuk masa percobaan 3 bulan. Jadwal live kami kirim terpisah.`
+    : `Halo ${n}, selamat! Kamu lanjut ke tahap kontrak bersama KIME. Kami hubungi lagi untuk jadwal tanda tangan.`;
+  return `<section class="card"><h2>Keputusan Leader: ${p.keputusan === 'lanjut' ? 'lanjut' : 'ke komunitas'}</h2>${p.catatan ? `<p class="meta">Catatan: ${esc(p.catatan)}</p>` : ''}
+    <p class="meta">Kabari kandidat lewat WA:</p><div class="wa" id="wa">${esc(teks)}</div>
+    <div class="btns"><button class="btn dua" id="salin-wa">Salin pesan</button><a class="btn" href="https://wa.me/?text=${encodeURIComponent(teks)}" target="_blank" rel="noopener">Buka WhatsApp</a></div></section>`;
+}
+function pasangDetail(k, d){
+  $('kembali').onclick = () => { muat(); layar = { nama: 'daftar' }; };
+  document.querySelectorAll('.skala, .pilihan[data-firasat], #saran').forEach(g => g.querySelectorAll('.pil').forEach(b => b.onclick = () => g.querySelectorAll('.pil').forEach(x => x.setAttribute('aria-pressed', x === b))));
+  document.querySelectorAll('[data-simpan-nilai]').forEach(b => b.onclick = async () => {
+    const f = b.closest('[data-form]'), fase = f.dataset.form, poin = {};
+    f.querySelectorAll('[data-poin]').forEach(g => { const v = g.querySelector('[aria-pressed=true]'); if (v) poin[g.dataset.poin] = Number(v.dataset.v); });
+    const firasat = f.querySelector('[data-firasat] [aria-pressed=true]')?.dataset.v;
+    const galat = f.querySelector('[data-galat]');
+    if (Object.keys(poin).length < POIN[fase].length) return (galat.textContent = 'Isi semua nilai 1 sampai 5.');
+    if (!firasat) return (galat.textContent = 'Pilih firasatmu: bakal jadi, ragu, atau belum.');
+    b.disabled = true;
+    try { await rpc('mcn_nilai_simpan', { p_kandidat: k.id, p_fase: fase, p_poin: poin, p_firasat: firasat, p_alasan: f.querySelector('[data-alasan]').value, p_masukan: f.querySelector('[data-masukan]')?.value || '' });
+      kabar('Nilai tersimpan'); tampilDetail(); }
+    catch (e) { galat.textContent = bacaGalat(e); b.disabled = false; }
+  });
+  const pakaiVideo = async (file, jenis) => {
+    if (!file) return;
+    const bar = $('bar'), ket = $('ket-unggah'); bar.classList.remove('hidden'); document.querySelectorAll('#rekam,#galeri').forEach(x => x.disabled = true);
+    ket.textContent = 'Mengunggah… jangan tutup halaman ini.';
+    try { await unggah(k.id, jenis, file, v => { bar.firstChild.style.width = Math.round(v * 100) + '%'; }); kabar('Video tersimpan di Drive'); await muat(); layar = { nama: 'detail', id: k.id }; tampilDetail(); }
+    catch (e) { ket.textContent = bacaGalat(e); document.querySelectorAll('#rekam,#galeri').forEach(x => x.disabled = false); }
+  };
+  if ($('rekam')) { const j = $('rekam').dataset.j;
+    $('rekam').onclick = () => { $('f-video').value = ''; $('f-video').click(); }; $('f-video').onchange = e => pakaiVideo(e.target.files[0], j);
+    $('galeri').onclick = () => { $('f-galeri').value = ''; $('f-galeri').click(); }; $('f-galeri').onchange = e => pakaiVideo(e.target.files[0], j); }
+  if ($('ambil-foto')) { $('ambil-foto').onclick = () => { $('f-foto').value = ''; $('f-foto').click(); };
+    $('f-foto').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await unggah(k.id, 'foto', await kecilkan(f)); kabar('Foto tersimpan'); await muat(); layar = { nama: 'detail', id: k.id }; tampilDetail(); } catch (x) { kabar(bacaGalat(x)); } }; }
+  document.querySelectorAll('[data-lihat]').forEach(b => b.onclick = async () => { try { const { url } = await fungsi({ aksi: 'lihat', berkas_id: b.dataset.lihat }); window.open(url, '_blank', 'noopener'); } catch (e) { kabar(bacaGalat(e)); } });
+  document.querySelectorAll('[data-putus]').forEach(b => b.onclick = async () => {
+    document.querySelectorAll('[data-putus]').forEach(x => x.disabled = true);
+    try { const baru = await rpc('mcn_putus', { p_kandidat: k.id, p_keputusan: b.dataset.putus, p_catatan: $('catatan').value });
+      kabar(baru === 'komunitas' ? 'Kandidat diarahkan ke komunitas' : 'Kandidat lanjut ke ' + (STATUS[baru]?.[0] || baru).toLowerCase()); await muat(); layar = { nama: 'detail', id: k.id }; tampilDetail(); }
+    catch (e) { kabar(bacaGalat(e)); document.querySelectorAll('[data-putus]').forEach(x => x.disabled = false); }
+  });
+  document.querySelectorAll('[data-hari]').forEach(b => b.onclick = async () => {
+    const hadir = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', hadir);
+    try { await rpc('mcn_hadir_set', { p_kandidat: k.id, p_hari: Number(b.dataset.hari), p_hadir: hadir }); } catch (e) { b.setAttribute('aria-pressed', !hadir); kabar(bacaGalat(e)); }
+  });
+  document.querySelectorAll('[data-perbaikan]').forEach(i => i.onchange = async () => {
+    try { await rpc('mcn_perbaikan_simpan', { p_kandidat: k.id, p_minggu: i.dataset.perbaikan, p_teks: i.value }); kabar('Perbaikan tersimpan'); } catch (e) { kabar(bacaGalat(e)); }
+  });
+  if ($('kirim-rapor')) $('kirim-rapor').onclick = async () => {
+    const saran = document.querySelector('#saran [aria-pressed=true]')?.dataset.v;
+    if (!saran) return ($('galat-rapor').textContent = 'Pilih saran tim: lanjut atau berhenti.');
+    $('kirim-rapor').disabled = true;
+    try { await rpc('mcn_rapor_kirim', { p_kandidat: k.id, p_saran: saran, p_bukti: $('bukti').value }); kabar('Rapor terkirim ke Leader'); await muat(); layar = { nama: 'detail', id: k.id }; tampilDetail(); }
+    catch (e) { $('galat-rapor').textContent = bacaGalat(e); $('kirim-rapor').disabled = false; }
+  };
+  if ($('salin-wa')) $('salin-wa').onclick = async () => { try { await navigator.clipboard.writeText($('wa').textContent); kabar('Pesan disalin'); } catch { kabar('Tekan lama teksnya untuk menyalin'); } };
+}
+
+// ---------- hasil hari ini ----------
+function tampilHasil(){
+  const skor = k => ((k.obrolan.rata ?? 0) + (k.kamera.rata ?? 0)) / ((k.obrolan.rata != null) + (k.kamera.rata != null) || 1);
+  const ks = data.kandidat.filter(k => k.tanggal_audisi === tanggalAudisi && k.status === 'audisi').sort((a, b) => skor(b) - skor(a));
+  const belum = ks.filter(k => !k.obrolan.n || !k.video);
+  $('isi').innerHTML = `<button class="kembali" id="kembali">‹ Kandidat</button><h1>Hasil audisi</h1><p class="sub">${tglPendek(tanggalAudisi)} · urut dari nilai tertinggi</p>
+    ${belum.length ? `<div class="info">${belum.length} kandidat belum lengkap (nilai obrolan atau tes kamera). Lengkapi dulu kalau bisa.</div>` : ''}
+    <section class="card">${ks.map(k => `<div class="kand" style="cursor:default"><span class="av">${esc(inisial(k.nama))}</span>
+      <span class="isi"><span class="nm">${esc(k.nama)}</span><br><span class="meta">Obrolan ${angka1(k.obrolan.rata)} · kamera ${angka1(k.kamera.rata)} · ${k.obrolan.bakal_jadi + k.kamera.bakal_jadi} firasat bakal jadi</span></span>
+      <label class="cek" style="padding:0"><input type="checkbox" data-lanjut="${k.id}" ${k.lanjut ? 'checked' : ''} aria-label="Lanjut bootcamp"> Lanjut</label></div>`).join('') || '<p class="kosong">Tidak ada kandidat audisi di tanggal ini.</p>'}
+    <p class="meta">Centang yang kamu sarankan lanjut ke bootcamp. Leader yang memutuskan.</p>
+    <button class="btn penuh" id="kirim-rekap" ${ks.length ? '' : 'disabled'}>Kirim rekap ke Leader</button></section>`;
+  $('kembali').onclick = () => ke('daftar');
+  document.querySelectorAll('[data-lanjut]').forEach(c => c.onchange = async () => {
+    try { await rpc('mcn_lanjut_set', { p_kandidat: c.dataset.lanjut, p_lanjut: c.checked }); data.kandidat.find(k => k.id === c.dataset.lanjut).lanjut = c.checked; }
+    catch (e) { c.checked = !c.checked; kabar(bacaGalat(e)); }
+  });
+  $('kirim-rekap').onclick = async () => {
+    $('kirim-rekap').disabled = true;
+    try { const n = await rpc('mcn_rekap_kirim', { p_tanggal: tanggalAudisi }); kabar(n + ' kandidat terkirim ke Leader'); await muat(); ke('daftar'); }
+    catch (e) { kabar(bacaGalat(e)); $('kirim-rekap').disabled = false; }
+  };
+}
+
+muat();
+</script>
+</body>
+</html>

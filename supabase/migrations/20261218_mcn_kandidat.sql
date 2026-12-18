@@ -222,7 +222,7 @@ begin
     update mcn_kandidat k set status = 'rekap' where k.tanggal_audisi = p_tanggal and k.status = 'audisi' returning k.*)
   insert into mcn_keputusan (kandidat_id, tahap, saran, bukti, dikirim_oleh)
   select c.id, 'rekap', case when c.lanjut then 'lanjut' else 'berhenti' end,
-         'Obrolan ' || coalesce((public._mcn_rata(c.id,'obrolan')->>'rata'), '-') || ' · tes kamera ' || coalesce((public._mcn_rata(c.id,'kamera')->>'rata'), '-'),
+         'Obrolan ' || replace(coalesce((public._mcn_rata(c.id,'obrolan')->>'rata'), '-'), '.', ',') || ' · tes kamera ' || replace(coalesce((public._mcn_rata(c.id,'kamera')->>'rata'), '-'), '.', ','),
          saya from c
   on conflict (kandidat_id, tahap) do update set saran = excluded.saran, bukti = excluded.bukti, dikirim_at = now(),
      dikirim_oleh = excluded.dikirim_oleh, keputusan = null, diputuskan_at = null;

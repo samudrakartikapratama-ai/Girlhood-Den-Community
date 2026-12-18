@@ -182,6 +182,7 @@ body.mode-suara .orb-tombol .orb{--s:min(360px,72vw)}
     <button class="tab hidden" role="tab" data-m="tes" aria-selected="false" id="tab-tes">Tes tim</button>
     <button class="tab" role="tab" data-tim="tap" data-m="laporan" aria-selected="false">Laporan harian</button>
     <button class="tab" role="tab" data-tim="tap" data-m="palette" aria-selected="false">Product Palette</button>
+    <button class="tab" role="tab" data-tim="mcn" data-m="kandidat" aria-selected="false">Kandidat</button>
     <button class="tab hidden" role="tab" data-tim="mcn" data-m="lab" aria-selected="false" id="tab-lab">Lab Live</button>
     <button class="tab hidden" role="tab" data-tim="mcn" data-m="ip" aria-selected="false" id="tab-ip">Studio IP</button>
     <button class="tab hidden" role="tab" data-tim="tap" data-m="riset" aria-selected="false" id="tab-riset">Riset Pasar</button>
@@ -216,6 +217,7 @@ body.mode-suara .orb-tombol .orb{--s:min(360px,72vw)}
       <button type="button" data-buka="tes" id="menu-tes" class="hidden"><b>Tes tim</b><span>Kerjakan tes, beri tes, lihat dan nilai hasil</span><i aria-hidden="true">›</i></button>
       <button type="button" data-tim="tap" data-buka="laporan"><b>Laporan harian</b><span>GMV, creator, brand, dan sampel kemarin dalam grafik</span><i aria-hidden="true">›</i></button>
       <button type="button" data-tim="tap" data-buka="palette"><b>Product Palette</b><span>Peta produk dari rambut sampai kaki</span><i aria-hidden="true">›</i></button>
+      <button type="button" data-tim="mcn" data-buka="kandidat"><b>Kandidat</b><span>Audisi, tes kamera, bootcamp, dan rapor kandidat host</span><i aria-hidden="true">›</i></button>
       <button type="button" data-tim="mcn" data-buka="lab" id="menu-lab" class="hidden"><b>Lab Live</b><span>Bedah replay live: momen terbaik, terburuk, dan saran</span><i aria-hidden="true">›</i></button>
       <button type="button" data-tim="tap" data-buka="riset" id="menu-riset" class="hidden"><b>Riset Pasar</b><span>Cari creator dan brand dari data TikTok Shop Indonesia</span><i aria-hidden="true">›</i></button>
       <button type="button" data-tim="mcn" data-buka="ip" id="menu-ip" class="hidden"><b>Studio IP</b><span>Kartu karakter host, naskah live, dan teleprompter</span><i aria-hidden="true">›</i></button>
@@ -229,6 +231,7 @@ body.mode-suara .orb-tombol .orb{--s:min(360px,72vw)}
   <main id="m-tes" class="menu-isi hidden"><iframe class="frame bening" id="f-tes" title="Tes" loading="lazy"></iframe></main>
   <main id="m-riset" class="menu-isi hidden"><iframe class="frame bening" id="f-riset" title="Riset Pasar" loading="lazy"></iframe></main>
   <main id="m-ip" class="menu-isi hidden"><iframe class="frame bening" id="f-ip" title="Studio IP" loading="lazy"></iframe></main>
+  <main id="m-kandidat" class="menu-isi hidden"><iframe class="frame bening" id="f-kandidat" title="Kandidat" loading="lazy"></iframe></main>
   <main id="m-lab" class="menu-isi hidden"><iframe class="frame bening" id="f-lab" title="Lab Live" loading="lazy"></iframe></main>
   <main id="m-palette" class="menu-isi hidden"><iframe class="frame" id="f-palette" title="Product Palette" loading="lazy"></iframe></main>
 </div>
@@ -335,6 +338,7 @@ function bukaMenu(m){
   if (m === 'tes') $('f-tes').src = 'assets/aura/tes.html?v=202611261200';
   if (m === 'riset' && !$('f-riset').src) $('f-riset').src = 'assets/aura/riset.html?v=202611261200';
   if (m === 'ip' && !$('f-ip').src) $('f-ip').src = 'assets/aura/ip.html?v=202611261200';
+  if (m === 'kandidat' && !$('f-kandidat').src) $('f-kandidat').src = 'assets/aura/kandidat.html?v=202612181000';
   if (m === 'lab' && !$('f-lab').src) $('f-lab').src = 'assets/aura/lab.html?v=202611261200';
   if (m === 'onboarding' && !$('f-onboarding').src) $('f-onboarding').src = 'assets/aura/onboarding.html?v=202611261200';
   if (m !== 'onboarding' && $('f-onboarding').src) { try { $('f-onboarding').contentWindow.document.getElementById('pemutar').pause(); } catch (e) {} }
@@ -382,7 +386,7 @@ async function mulai(dariTombol){
   aturTim(data.tim);
   salam(data.nama);
   let m = 'beranda'; try { m = localStorage.getItem('aura-menu') || 'beranda'; } catch (e) {}
-  bukaMenu(['beranda','tugas','laporan','palette','tes','onboarding','lab','ip','riset'].includes(m) ? m : 'beranda');
+  bukaMenu(['beranda','tugas','laporan','palette','tes','onboarding','kandidat','lab','ip','riset'].includes(m) ? m : 'beranda');
   if (dariTombol){ if (window.adeganMulai) adeganMulai(); if (suaraNyala() && window.auraIntro) auraIntro(); }
   Aura.mulai({ sb, url: SUPABASE_URL, anon: SUPABASE_ANON_KEY, nama: data.nama });
   cekTes();
