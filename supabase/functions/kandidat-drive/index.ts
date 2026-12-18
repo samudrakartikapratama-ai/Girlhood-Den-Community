@@ -97,16 +97,22 @@ async function terimaIzin(url: URL) {
   if (!r.ok || !j.refresh_token) { console.error("tukar kode", j.error); return halaman("Sambungan gagal", "Google tidak memberi izin. Coba sambungkan lagi dari Aura."); }
   const email = JSON.parse(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).email;
   if (String(email).toLowerCase() !== EMAIL_DRIVE) return halaman("Akun salah", `Yang dipakai ${email}. Masuk dengan ${EMAIL_DRIVE}, lalu sambungkan lagi dari Aura.`);
+  // Google memberi kotak centang per izin; kalau izin Drive tidak dicentang, sambungan tidak disimpan
+  if (!String(j.scope || "").split(" ").includes("https://www.googleapis.com/auth/drive.file"))
+    return halaman("Izin Drive belum dicentang", "Di layar Google tadi, centang kotak izin Google Drive sebelum menekan Lanjutkan. Buka Aura, menu Kandidat, lalu tekan Sambungkan Drive lagi.");
   tokenCache = { token: j.access_token, habis: Date.now() + (j.expires_in || 3600) * 1000 };
-  await db.from("mcn_google").update({ refresh_token: j.refresh_token, email, oauth_state: null, diperbarui_at: new Date().toISOString() }).eq("id", 1);
   const { data: ada } = await db.from("mcn_google").select("folder_id").eq("id", 1).single();
-  if (!ada?.folder_id) await db.from("mcn_google").update({ folder_id: await buatFolder(FOLDER_INDUK) }).eq("id", 1);
+  const folder = ada?.folder_id || await buatFolder(FOLDER_INDUK);
+  await db.from("mcn_google").update({ refresh_token: j.refresh_token, email, folder_id: folder, oauth_state: null, diperbarui_at: new Date().toISOString() }).eq("id", 1);
   return halaman("Drive tersambung", `Video dan foto kandidat akan masuk ke folder "${FOLDER_INDUK}" di ${EMAIL_DRIVE}. Tab ini boleh ditutup.`);
 }
 
 Deno.serve(async (req) => {
   const url = new URL(req.url);
-  if (req.method === "GET" && url.searchParams.has("state")) return await terimaIzin(url);
+  if (req.method === "GET" && url.searchParams.has("state")) {
+    try { return await terimaIzin(url); }
+    catch (e) { console.error("izin", e); tokenCache = null; return halaman("Sambungan gagal", "Google menolak membuat folder. Buka Aura, menu Kandidat, lalu tekan Sambungkan Drive lagi."); }
+  }
   const asal = req.headers.get("origin") || "";
   const h = cors(asal);
   if (req.method === "OPTIONS") return new Response(null, { headers: h });
