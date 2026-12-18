@@ -308,3 +308,117 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke all on function public.kalo_target_hunting(int, int) from public, anon, authenticated;
 grant execute on function public.kalo_target_hunting(int, int) to service_role;
+
+-- ===== percepatan (diterapkan 18 Des): hitung GMV kita per toko sekali, tanpa fungsi definer bersarang =====
+create index if not exists tap_orders_produk_tgl on public.tap_orders (product_id, dibuat_at);
+create index if not exists tap_orders_creator_tgl on public.tap_orders (lower(creator_username), dibuat_at);
+create index if not exists kalo_produk_seller on public.kalo_produk (seller_id);
+
+create or replace function public._gmv_kita_per_toko()
+returns table (seller_id text, gmv numeric) language sql stable security definer set search_path = public as $$
+  with g as (select o.product_id, sum(o.gmv) gmv from tap_orders o
+             where o.dibuat_at >= now() - interval '30 days' and o.fully_return is distinct from 'Yes' group by 1),
+  brand_toko as (select distinct bp.brand_id, k.seller_id from brand_products bp join kalo_produk k on k.product_id = bp.tiktok_product_id where k.seller_id is not null),
+  produk_toko as (
+    select seller_id, product_id from kalo_produk where seller_id is not null
+    union
+    select bt.seller_id, bp.tiktok_product_id from brand_toko bt join brand_products bp on bp.brand_id = bt.brand_id where bp.tiktok_product_id is not null)
+  select pt.seller_id, sum(g.gmv) from produk_toko pt join g on g.product_id = pt.product_id group by 1;
+$$;
+revoke all on function public._gmv_kita_per_toko() from public, anon, authenticated;
+
+create or replace function public.kalo_target_hunting(p_toko int default 6, p_produk int default 4)
+returns jsonb language sql stable security definer set search_path = public as $$
+  with per_toko as materialized (select * from public._gmv_kita_per_toko()),
+  naik as materialized (
+    select o.product_id,
+           sum(o.gmv) filter (where o.dibuat_at >= now() - interval '7 days') g7,
+           coalesce(sum(o.gmv) filter (where o.dibuat_at < now() - interval '7 days'), 0) gp7
+    from tap_orders o where o.dibuat_at >= now() - interval '14 days' and o.fully_return is distinct from 'Yes'
+    group by o.product_id),
+  sudah as materialized (
+    select lower(substring(tiktok_profile_link from '@([A-Za-z0-9_.]+)')) u from members where tiktok_profile_link is not null
+    union select username from hunting)
+  select jsonb_build_object(
+    'toko', coalesce((select jsonb_agg(x) from (
+      select t.shop_id, t.nama, t.revenue, t.revenue - coalesce(pt.gmv, 0) celah
+      from kalo_toko t left join per_toko pt on pt.seller_id = t.shop_id
+      order by 4 desc limit p_toko) x), '[]'::jsonb),
+    'produk', coalesce((select jsonb_agg(x) from (
+      select n.product_id, coalesce((select bp.nama_produk from brand_products bp where bp.tiktok_product_id = n.product_id limit 1),
+                                    (select k.nama from kalo_produk k where k.product_id = n.product_id), 'produk ' || n.product_id) nama, n.g7, n.gp7
+      from naik n where n.g7 >= 5000000 and n.g7 > 1.3 * n.gp7 order by n.g7 - n.gp7 desc limit p_produk) x), '[]'::jsonb),
+    'sudah', coalesce((select jsonb_agg(u) from sudah where u is not null), '[]'::jsonb));
+$$;
+revoke all on function public.kalo_target_hunting(int, int) from public, anon, authenticated;
+grant execute on function public.kalo_target_hunting(int, int) to service_role;
+
+create or replace function public.pasar_vs_kita(p_batas int default 15)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.aura_wajib();
+  return coalesce((select jsonb_agg(x order by x.celah desc) from (
+    with pt as materialized (select * from public._gmv_kita_per_toko())
+    select t.shop_id, t.nama, t.revenue gmv_pasar, coalesce(pt.gmv, 0) gmv_kita,
+           case when t.revenue > 0 then round(100 * coalesce(pt.gmv, 0) / t.revenue, 1) else 0 end porsi,
+           t.revenue - coalesce(pt.gmv, 0) celah
+    from kalo_toko t left join pt on pt.seller_id = t.shop_id
+    order by t.revenue - coalesce(pt.gmv, 0) desc
+    limit greatest(1, least(p_batas, 50))
+  ) x), '[]'::jsonb);
+end $$;
+
+create or replace function public.palette_pasar()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.aura_wajib();
+  return coalesce((select jsonb_agg(x order by x.peringkat) from (
+    with g as materialized (select o.product_id, sum(o.gmv) gmv from tap_orders o
+             where o.dibuat_at >= now() - interval '30 days' and o.fully_return is distinct from 'Yes'
+               and o.product_id in (select product_id from kalo_produk) group by 1),
+    pernah as materialized (select distinct o.product_id from tap_orders o where o.product_id in (select product_id from kalo_produk))
+    select k.product_id, k.nama, k.seller_name, k.kategori, k.sub_kategori, k.revenue, k.growth, k.komisi, k.harga,
+           k.rilis_baru, k.peringkat,
+           case when coalesce(g.gmv, 0) > 0 then 'laku'
+                when bp.id is not null or pr.product_id is not null then 'gabung'
+                else 'belum' end status,
+           coalesce(g.gmv, 0) gmv_kita30,
+           b.nama_brand brand_kita
+    from kalo_produk k
+    left join g on g.product_id = k.product_id
+    left join pernah pr on pr.product_id = k.product_id
+    left join lateral (select bp.id, bp.brand_id from brand_products bp where bp.tiktok_product_id = k.product_id limit 1) bp on true
+    left join brands b on b.id = bp.brand_id
+  ) x), '[]'::jsonb);
+end $$;
+
+-- GMV kita per toko: cocok lewat ID produk ATAU nama brand di nama produk (versi final, menggantikan di atas)
+create or replace function public._gmv_kita_per_toko()
+returns table (seller_id text, gmv numeric) language sql stable security definer set search_path = public as $$
+  with g as materialized (
+    select o.product_id, lower(regexp_replace(max(o.product_name), '[^a-zA-Z0-9]', '', 'g')) nama, sum(o.gmv) gmv
+    from tap_orders o where o.dibuat_at >= now() - interval '30 days' and o.fully_return is distinct from 'Yes' group by 1),
+  toko0 as (
+    select t.shop_id,
+      lower(regexp_replace(regexp_replace(t.nama, '(?i)(official|store|shop|indonesia|\.indo|indo$|\.id$|id$|beauty)', '', 'g'), '[^a-zA-Z0-9]', '', 'g')) k1,
+      lower(regexp_replace(regexp_replace(split_part(trim(t.nama), ' ', 1), '(?i)(official|store|shop|indonesia|\.indo|indo$|\.id$|id$|beauty)', '', 'g'), '[^a-zA-Z0-9]', '', 'g')) k2
+    from kalo_toko t),
+  toko as (
+    -- nama toko yang terlalu umum (glow, skincare, makeup...) tidak dipakai mencocokkan nama produk
+    select shop_id,
+      case when length(k1) >= 4 and k1 !~ '^(glow|skin|skincare|makeup|make|parfum|perfume|body|care|natural|korea|beauty|the|my|official)$' then k1 end k1,
+      case when length(k2) >= 6 and k2 !~ '^(glow|skin|skincare|makeup|make|parfum|perfume|body|care|natural|korea|beauty|official)' then k2 end k2
+    from toko0),
+  brand_toko as (select distinct bp.brand_id, k.seller_id from brand_products bp join kalo_produk k on k.product_id = bp.tiktok_product_id where k.seller_id is not null),
+  produk_toko as (
+    select seller_id, product_id from kalo_produk where seller_id is not null
+    union
+    select bt.seller_id, bp.tiktok_product_id from brand_toko bt join brand_products bp on bp.brand_id = bt.brand_id where bp.tiktok_product_id is not null
+    union
+    -- nama toko panjang boleh ada di mana saja di nama produk; nama pendek / kata pertama harus di awal nama produk
+    select t.shop_id, g.product_id from toko t join g on
+      (t.k1 is not null and ((length(t.k1) >= 6 and g.nama like '%' || t.k1 || '%') or g.nama like t.k1 || '%'))
+      or (t.k2 is not null and g.nama like t.k2 || '%'))
+  select pt.seller_id, sum(g.gmv) from (select distinct seller_id, product_id from produk_toko) pt join g on g.product_id = pt.product_id group by 1;
+$$;
+revoke all on function public._gmv_kita_per_toko() from public, anon, authenticated;
