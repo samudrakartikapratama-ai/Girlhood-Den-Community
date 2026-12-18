@@ -287,3 +287,11 @@ begin
     left join brands b on b.id = bp.brand_id
   ) x), '[]'::jsonb);
 end $$;
+
+-- Fungsi Harta Karun/Event hanya untuk pengguna yang sudah masuk (brand, creator, internal), bukan anon.
+revoke execute on function public.brand_hk_simpan(jsonb) from anon, public;
+revoke execute on function public.hk_ringkas(uuid) from anon, public;
+revoke execute on function public.internal_hk_tetapkan_pemenang(uuid) from anon, public;
+grant execute on function public.brand_hk_simpan(jsonb) to authenticated;
+grant execute on function public.hk_ringkas(uuid) to authenticated;
+grant execute on function public.internal_hk_tetapkan_pemenang(uuid) to authenticated;
