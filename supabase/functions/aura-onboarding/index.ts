@@ -14,7 +14,7 @@ const cors = (o: string) => ({
 // Urutan tonton. "no" tetap (dipakai sebagai tanda sudah ditonton), "tim" menentukan siapa yang melihat.
 // Video tanpa berkas = belum dibuat.
 const VIDEO = [
-  { no: 7, tim: "semua", judul: "Cara pakai Aura", isi: "Masuk pakai Face ID, menu per tim, tanya Aura, tugas harian, dan belajar", berkas: "video-7" },
+  { no: 7, tim: "semua", judul: "Cara pakai Aura", isi: "Masuk pakai Face ID, menu per tim, tanya Aura, tugas harian, dan belajar", berkas: "video-7-suara" },
   { no: 1, tim: "semua", judul: "Alur uang", isi: "Dari mana uang kita datang dan bagaimana sampai ke kamu", berkas: "video-1" },
   { no: 2, tim: "tap", judul: "Website sisi creator", isi: "Tur semua menu creator: request sampel, cek status, report VT, poin, dan tier", berkas: "video-2" },
   { no: 3, tim: "tap", judul: "Peran, KPI, dan alatmu", isi: "Tiga divisi KOL, target, bonus, Aura, dan Kantor AI", berkas: "video-3" },
