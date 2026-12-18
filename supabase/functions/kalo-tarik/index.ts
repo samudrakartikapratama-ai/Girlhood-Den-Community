@@ -115,7 +115,7 @@ async function tarikCreator() {
   for (const s of daftar) {
     for (const [jalur, k] of Object.entries(KELAS)) {
       if (masuk[jalur].length >= k.maks) continue;
-      const data = await kalo("/tiktok/creator/rank", { ...DASAR, date_range: "last30Day", sort_field: { field: "revenue", type: "DESC" }, page_size: 50, page_number: 1, revenue_range: k.rentang, ...s.filter });
+      const data = await kalo("/tiktok/creator/rank", { ...DASAR, date_range: "last30Day", sort_field: { field: "revenue", type: "DESC" }, page_size: 50, page_number: 1, revenue_range: k.rentang, creator_type: "INDEPENDENT", ...s.filter }); // tanpa akun milik brand
       for (const c of data || []) {
         const u = handle(c.creator_handle);
         if (!/^[a-z0-9._]{2,40}$/.test(u) || sudah.has(u)) continue;
