@@ -205,7 +205,7 @@ async function hubungkanDrive(){
 async function muatFoto(){
   for (const el of document.querySelectorAll('[data-foto]')) {
     const id = el.dataset.foto; if (!id) continue;
-    try { foto[id] = foto[id] || (await fungsi({ aksi: 'lihat', kandidat_id: id, gambar: true })).data; el.innerHTML = `<img alt="" src="${foto[id]}">`; } catch { /* inisial tetap tampil */ }
+    try { foto[id] = foto[id] || (await fungsi({ aksi: 'lihat', kandidat_id: id, gambar: true })).data; const img = new Image(); img.alt = ''; img.src = foto[id]; el.replaceChildren(img); } catch { /* inisial tetap tampil */ }
   }
 }
 
