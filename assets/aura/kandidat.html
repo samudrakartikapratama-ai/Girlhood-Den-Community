@@ -73,6 +73,13 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 #pesan{position:fixed;left:50%;bottom:20px;transform:translate(-50%,16px);opacity:0;background:#241d27;color:var(--t1);padding:12px 16px;border-radius:14px;font-size:14px;transition:opacity .18s,transform .2s var(--ease);pointer-events:none;max-width:90vw}
 #pesan.tampil{opacity:1;transform:translate(-50%,0)}
 .hidden{display:none!important}
+#kamera{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
+#kamera video{flex:1;min-height:0;width:100%;object-fit:cover;background:#000}
+#kamera .alat{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px calc(16px + env(safe-area-inset-bottom))}
+#kamera .waktu{font:600 22px 'Geist',sans-serif;font-variant-numeric:tabular-nums;min-width:110px}
+#kamera .rekam{width:72px;height:72px;border-radius:50%;border:4px solid var(--t1);background:var(--bad);cursor:pointer;transition:transform .12s var(--ease),border-radius .15s}
+#kamera .rekam:active{transform:scale(.94)}
+#kamera .rekam.jalan{border-radius:22px;background:var(--bad)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -80,7 +87,14 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 <div class="wrap" id="isi" aria-live="polite"><p class="meta">Memuat kandidat…</p></div>
 <div id="pesan" role="status"></div>
 <input type="file" id="f-foto" accept="image/*" capture="user" class="hidden">
-<input type="file" id="f-video" accept="video/*" capture="user" class="hidden">
+<div id="kamera" class="hidden" role="dialog" aria-label="Rekam video tes kamera">
+  <video id="kamera-layar" playsinline muted autoplay></video>
+  <div class="alat"><button class="btn dua" id="kamera-tutup">Batal</button>
+    <button class="rekam" id="kamera-tombol" aria-label="Mulai rekam"></button>
+    <div class="waktu" id="kamera-waktu" style="text-align:right">00:00</div></div>
+  <div class="alat" style="padding-top:0"><span class="meta" id="kamera-ket">Rekaman 720p</span><button class="link" id="kamera-balik">Ganti kamera</button></div>
+</div>
+<input type="file" id="f-video" accept="video/*" capture="environment" class="hidden">
 <input type="file" id="f-galeri" accept="video/*" class="hidden">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -252,11 +266,76 @@ function kecilkan(f){
   });
 }
 
+// ---------- video 720p ----------
+// Video disimpan 720p (sisi pendek 720 px, ±2,5 Mbps): tajam untuk dinilai, sekitar 40 MB per 2 menit.
+const BITRATE = 2_500_000;
+const formatRekam = () => ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+  .find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+const namaBerkas = tipe => 'video.' + (tipe.startsWith('video/mp4') ? 'mp4' : 'webm');
+// Video dari galeri yang lebih besar dari 720p diubah ke 720p di HP (berjalan seukuran durasi video).
+async function jadi720(file, kemajuan){
+  const tipe = formatRekam();
+  const v = document.createElement('video'); v.playsInline = true; v.preload = 'auto'; v.src = URL.createObjectURL(file);
+  try {
+    await new Promise((ok, gagal) => { v.onloadedmetadata = ok; v.onerror = () => gagal(new Error('Video tidak bisa dibaca di HP ini')); });
+    const pendek = Math.min(v.videoWidth, v.videoHeight), durasi = v.duration || 1;
+    const sudahKecil = pendek <= 720 && file.size * 8 / durasi <= BITRATE * 1.6;
+    if (sudahKecil || !tipe || !window.AudioContext && !window.webkitAudioContext) return file;
+    const s = 720 / pendek, c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * s / 2) * 2; c.height = Math.round(v.videoHeight * s / 2) * 2;
+    const g = c.getContext('2d'), arus = c.captureStream(30);
+    const ac = new (window.AudioContext || window.webkitAudioContext)(), tujuan = ac.createMediaStreamDestination();
+    ac.createMediaElementSource(v).connect(tujuan); // suara ikut terekam tanpa keluar dari speaker
+    tujuan.stream.getAudioTracks().forEach(t => arus.addTrack(t));
+    const potong = [], r = new MediaRecorder(arus, { mimeType: tipe, videoBitsPerSecond: BITRATE, audioBitsPerSecond: 128_000 });
+    r.ondataavailable = e => e.data.size && potong.push(e.data);
+    const selesai = new Promise(ok => r.onstop = ok);
+    const gambar = () => { if (v.ended || v.paused) return; g.drawImage(v, 0, 0, c.width, c.height); kemajuan(v.currentTime / durasi);
+      v.requestVideoFrameCallback ? v.requestVideoFrameCallback(gambar) : requestAnimationFrame(gambar); };
+    v.onended = () => r.state !== 'inactive' && r.stop();
+    await ac.resume(); r.start(1000); await v.play(); gambar();
+    await selesai; ac.close();
+    const hasil = new Blob(potong, { type: tipe.split(';')[0] });
+    return hasil.size && hasil.size < file.size ? new File([hasil], namaBerkas(tipe), { type: hasil.type }) : file;
+  } finally { URL.revokeObjectURL(v.src); }
+}
+// Rekam langsung di Aura dalam 720p, tanpa perlu mengubah ukuran lagi.
+function rekam720(targetDetik){
+  return new Promise(async (ok, gagal) => {
+    const tipe = formatRekam();
+    if (!navigator.mediaDevices?.getUserMedia || !tipe) return ok(null); // HP lama: pakai kamera bawaan
+    const kotak = $('kamera'), layar = $('kamera-layar'), tombol = $('kamera-tombol'), waktu = $('kamera-waktu');
+    let arus = null, perekam = null, mulai = 0, detak = null, arah = 'environment';
+    const fmt = d => String(Math.floor(d / 60)).padStart(2, '0') + ':' + String(Math.floor(d % 60)).padStart(2, '0');
+    const target = fmt(targetDetik);
+    const nyalakan = async () => {
+      arus?.getTracks().forEach(t => t.stop());
+      arus = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: arah, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+      layar.srcObject = arus; layar.style.transform = arah === 'user' ? 'scaleX(-1)' : '';
+    };
+    const tutup = hasil => { clearInterval(detak); arus?.getTracks().forEach(t => t.stop()); layar.srcObject = null; kotak.classList.add('hidden'); ok(hasil); };
+    try { kotak.classList.remove('hidden'); waktu.textContent = '00:00 / ' + target; tombol.classList.remove('jalan'); await nyalakan(); }
+    catch (e) { kotak.classList.add('hidden'); return gagal(new Error('Kamera atau mikrofon tidak diizinkan. Izinkan di pengaturan browser, lalu coba lagi.')); }
+    $('kamera-balik').onclick = async () => { if (perekam) return; arah = arah === 'environment' ? 'user' : 'environment'; try { await nyalakan(); } catch { kabar('Kamera lain tidak tersedia'); } };
+    $('kamera-tutup').onclick = () => { if (perekam && perekam.state !== 'inactive') { perekam.onstop = null; perekam.stop(); } tutup(undefined); };
+    tombol.onclick = () => {
+      if (!perekam) {
+        const potong = []; perekam = new MediaRecorder(arus, { mimeType: tipe, videoBitsPerSecond: BITRATE, audioBitsPerSecond: 128_000 });
+        perekam.ondataavailable = e => e.data.size && potong.push(e.data);
+        perekam.onstop = () => { const b = new Blob(potong, { type: tipe.split(';')[0] }); tutup(new File([b], namaBerkas(tipe), { type: b.type })); };
+        perekam.start(1000); mulai = Date.now(); tombol.classList.add('jalan'); tombol.setAttribute('aria-label', 'Selesai rekam');
+        detak = setInterval(() => { const d = (Date.now() - mulai) / 1000; waktu.textContent = fmt(d) + ' / ' + target; waktu.style.color = d >= targetDetik ? 'var(--ok)' : ''; }, 250);
+      } else if (perekam.state === 'recording') perekam.stop();
+    };
+  });
+}
+
 // ---------- unggah ke Drive (langsung dari HP ke Google) ----------
 async function unggah(kandidatId, jenis, file, kemajuan){
-  const { url } = await fungsi({ aksi: 'unggah', kandidat_id: kandidatId, jenis, mime: file.type || 'video/mp4', ukuran: file.size });
+  const tipe = (file.type || 'video/mp4').split(';')[0];
+  const { url } = await fungsi({ aksi: 'unggah', kandidat_id: kandidatId, jenis, mime: tipe, ukuran: file.size });
   const hasil = await new Promise((ok, gagal) => {
-    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('Content-Type', file.type || 'video/mp4');
+    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('Content-Type', tipe);
     x.upload.onprogress = e => kemajuan && e.lengthComputable && kemajuan(e.loaded / e.total);
     x.onload = () => x.status >= 200 && x.status < 300 ? ok(JSON.parse(x.responseText)) : gagal(new Error('Unggahan ditolak Google (' + x.status + ')'));
     x.onerror = () => gagal(new Error('Internet putus saat mengunggah. Video masih ada di HP, coba lagi lewat Pilih dari galeri.'));
@@ -282,7 +361,7 @@ async function tampilDetail(){
 
   if (k.status === 'audisi') {
     h += formNilai('obrolan', 'Nilai obrolan kelompok', 'Isi sendiri, langsung setelah obrolan 30 menit selesai. Nilai rekanmu muncul setelah kamu menyimpan.', milikSaya('obrolan'));
-    h += `<section class="card"><h2>Tes kamera 2 menit</h2><p class="meta">Kandidat menjual barang miliknya sendiri. Satu masukan, lalu rekam ulang 30 detik.</p>
+    h += `<section class="card"><h2>Tes kamera 2 menit</h2><p class="meta">Kandidat menjual barang miliknya sendiri. Satu masukan, lalu rekam ulang 30 detik. Video disimpan 720p.</p>
       ${video.map(b => `<p class="meta">✓ ${b.jenis === 'ulang' ? 'Rekam ulang' : 'Tes kamera'} tersimpan · ${esc(b.hp || '')} · ${esc(b.oleh || '')}</p>`).join('')}
       ${data.drive ? `<div class="btns"><button class="btn" id="rekam" data-j="${video.some(b => b.jenis === 'tes_kamera') ? 'ulang' : 'tes_kamera'}">${video.some(b => b.jenis === 'tes_kamera') ? 'Rekam ulang 30 detik' : 'Rekam tes kamera'}</button>
       <button class="btn dua" id="galeri">Pilih dari galeri</button></div><div class="bar hidden" id="bar"><i></i></div><p class="meta" id="ket-unggah"></p>`
@@ -373,16 +452,25 @@ function pasangDetail(k, d){
       kabar('Nilai tersimpan'); tampilDetail(); }
     catch (e) { galat.textContent = bacaGalat(e); b.disabled = false; }
   });
-  const pakaiVideo = async (file, jenis) => {
+  const pakaiVideo = async (file, jenis, dariGaleri) => {
     if (!file) return;
-    const bar = $('bar'), ket = $('ket-unggah'); bar.classList.remove('hidden'); document.querySelectorAll('#rekam,#galeri').forEach(x => x.disabled = true);
-    ket.textContent = 'Mengunggah… jangan tutup halaman ini.';
-    try { await unggah(k.id, jenis, file, v => { bar.firstChild.style.width = Math.round(v * 100) + '%'; }); kabar('Video tersimpan di Drive'); await muat(); layar = { nama: 'detail', id: k.id }; tampilDetail(); }
-    catch (e) { ket.textContent = bacaGalat(e); document.querySelectorAll('#rekam,#galeri').forEach(x => x.disabled = false); }
+    const bar = $('bar'), ket = $('ket-unggah'), isi = v => { bar.firstChild.style.width = Math.round(v * 100) + '%'; };
+    bar.classList.remove('hidden'); document.querySelectorAll('#rekam,#galeri').forEach(x => x.disabled = true);
+    try {
+      if (dariGaleri) { ket.textContent = 'Mengubah video ke 720p… biarkan layar tetap menyala.'; isi(0); file = await jadi720(file, isi); }
+      ket.textContent = 'Mengunggah ' + Math.round(file.size / 1e6) + ' MB… jangan tutup halaman ini.'; isi(0);
+      await unggah(k.id, jenis, file, isi); kabar('Video tersimpan di Drive'); await muat(); layar = { nama: 'detail', id: k.id }; tampilDetail();
+    } catch (e) { ket.textContent = bacaGalat(e); document.querySelectorAll('#rekam,#galeri').forEach(x => x.disabled = false); }
   };
   if ($('rekam')) { const j = $('rekam').dataset.j;
-    $('rekam').onclick = () => { $('f-video').value = ''; $('f-video').click(); }; $('f-video').onchange = e => pakaiVideo(e.target.files[0], j);
-    $('galeri').onclick = () => { $('f-galeri').value = ''; $('f-galeri').click(); }; $('f-galeri').onchange = e => pakaiVideo(e.target.files[0], j); }
+    $('rekam').onclick = async () => {
+      try { const f = await rekam720(j === 'ulang' ? 30 : 120);
+        if (f === null) { $('f-video').value = ''; $('f-video').click(); } // HP tanpa perekam di browser: kamera bawaan, lalu diubah ke 720p
+        else if (f) pakaiVideo(f, j, false); }
+      catch (e) { kabar(bacaGalat(e)); }
+    };
+    $('f-video').onchange = e => pakaiVideo(e.target.files[0], j, true);
+    $('galeri').onclick = () => { $('f-galeri').value = ''; $('f-galeri').click(); }; $('f-galeri').onchange = e => pakaiVideo(e.target.files[0], j, true); }
   if ($('ambil-foto')) { $('ambil-foto').onclick = () => { $('f-foto').value = ''; $('f-foto').click(); };
     $('f-foto').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await unggah(k.id, 'foto', await kecilkan(f)); kabar('Foto tersimpan'); await muat(); layar = { nama: 'detail', id: k.id }; tampilDetail(); } catch (x) { kabar(bacaGalat(x)); } }; }
   document.querySelectorAll('[data-lihat]').forEach(b => b.onclick = async () => { try { const { url } = await fungsi({ aksi: 'lihat', berkas_id: b.dataset.lihat }); window.open(url, '_blank', 'noopener'); } catch (e) { kabar(bacaGalat(e)); } });
