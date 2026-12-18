@@ -63,3 +63,10 @@ SQL uji per RPC (akses per peran, hasil benar dari data nyata), uji tarik Kaloda
 ## Open Questions
 - Sisa kredit Kalodata saat ini (untuk peringatan saldo).
 - Akun Aura Riani (mulai 21 Des) dan BD Sharen kapan dibuat.
+
+## Tambahan 18 Des 2026 (dibangun)
+- **Kerja TAP di Aura** (`assets/aura/tap.html`): Hunting satu creator per layar (opsi B), Target, Catat brand (BD), Pasar (Pasar vs Kita + produk top), Kalender event. Tab muncul sesuai peran.
+- **Event = Harta Karun yang diperluas**: harga normal/harga event per produk, ketentuan, BD bisa membuat event atas nama brand, poin dobel (diatur internal) dibagikan sekali saat pemenang ditetapkan (`hk_bonus_poin` mencegah dobel). Tampilan creator opsi B: hitung mundur + satu produk utama.
+- **Tugas pagi v3**: BD dapat langkah kalender event; KOL dapat "ajak creator ikut event minggu depan". Tiap tugas punya tombol Buka ke menu Aura/website.
+- **Pengingat di Aura**: banner setor tugas mulai 16.30 dan peringatan saldo Kalodata (< 4 kredit) untuk pimpinan.
+- **Website**: 5 menu internal yang dobel dengan Aura disembunyikan (`data-pindah-aura`): Dashboard, Belum Posting, Hampir Naik Tier, Leaderboard Poin, Hunting Produk (AE). Catch Up Meeting (sudah tidak bisa dibuka) dihapus dari kode. Kelola Banner tetap karena 8 banner aktif masih tampil di beranda.

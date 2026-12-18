@@ -131,6 +131,13 @@ body.mode-suara .orb-tombol .orb{--s:min(360px,72vw)}
 .chat input{flex:1;min-width:0;min-height:50px;border-radius:999px;border:1px solid var(--garis);background:var(--kaca);color:var(--ink);padding:0 20px;font:inherit;
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .chat input::placeholder{color:var(--ash)}
+.pengingat{display:grid;gap:8px}
+.pengingat .isi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:12px 16px;border-radius:16px;border:1px solid rgba(255,196,107,.4);background:rgba(255,196,107,.1);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:pengingat-masuk 260ms var(--ease) both}
+.pengingat .isi.bahaya{border-color:rgba(255,143,156,.45);background:rgba(255,143,156,.1)}
+.pengingat p{margin:0;font-size:14px}
+.pengingat .btn{min-height:36px}
+@keyframes pengingat-masuk{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.pengingat .isi{animation:none}}
 .menu{display:grid;background:var(--kaca);border:1px solid var(--garis);border-radius:20px;overflow:hidden;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .menu>*{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 12px;padding:14px 18px;border:0;background:none;color:var(--ink);text-align:left;text-decoration:none;transition:background-color 150ms var(--ease)}
 .menu>*+*{border-top:1px solid var(--garis)}
@@ -177,9 +184,10 @@ body.mode-suara .orb-tombol .orb{--s:min(360px,72vw)}
   </div>
   <nav class="tabs" role="tablist" aria-label="Menu Aura">
     <button class="tab" role="tab" data-m="beranda" aria-selected="true">Beranda</button>
-    <button class="tab hidden khusus-pimpinan" role="tab" data-m="tugas" aria-selected="false">Tugas</button>
+    <button class="tab" role="tab" data-m="tugas" aria-selected="false">Tugas</button>
     <button class="tab" role="tab" data-m="onboarding" aria-selected="false">Onboarding</button>
     <button class="tab hidden" role="tab" data-m="tes" aria-selected="false" id="tab-tes">Tes tim</button>
+    <button class="tab" role="tab" data-tim="tap" data-m="tap" aria-selected="false">Kerja TAP</button>
     <button class="tab" role="tab" data-tim="tap" data-m="laporan" aria-selected="false">Laporan harian</button>
     <button class="tab" role="tab" data-tim="tap" data-m="palette" aria-selected="false">Product Palette</button>
     <button class="tab" role="tab" data-tim="mcn" data-m="kandidat" aria-selected="false">Kandidat</button>
@@ -211,10 +219,12 @@ body.mode-suara .orb-tombol .orb{--s:min(360px,72vw)}
     <p class="info-chat" id="info-chat"></p>
     </div>
     <p class="kecil privasi">Mikrofon (untuk tepuk tangan dan bicara) dan kamera (untuk menyapa) diproses di perangkat ini saja, tidak direkam atau dikirim. Kamera tidak dipakai untuk masuk.</p>
+    <div class="pengingat hidden" id="pengingat" aria-live="polite"></div>
     <nav class="menu" aria-label="Alat kerja">
-      <button type="button" data-buka="tugas" class="hidden khusus-pimpinan"><b>Tugas hari ini</b><span>Tugas dari data, setor jam 16.30</span><i aria-hidden="true">›</i></button>
+      <button type="button" data-buka="tugas"><b>Tugas hari ini</b><span>Tugas dari data, setor jam 16.30</span><i aria-hidden="true">›</i></button>
       <button type="button" data-buka="onboarding"><b>Onboarding</b><span>Video wajib untuk anggota tim baru</span><i aria-hidden="true">›</i></button>
       <button type="button" data-buka="tes" id="menu-tes" class="hidden"><b>Tes tim</b><span>Kerjakan tes, beri tes, lihat dan nilai hasil</span><i aria-hidden="true">›</i></button>
+      <button type="button" data-tim="tap" data-buka="tap"><b>Kerja TAP</b><span>Hunting creator, target, catat brand, pasar, dan kalender event</span><i aria-hidden="true">›</i></button>
       <button type="button" data-tim="tap" data-buka="laporan"><b>Laporan harian</b><span>GMV, creator, brand, dan sampel kemarin dalam grafik</span><i aria-hidden="true">›</i></button>
       <button type="button" data-tim="tap" data-buka="palette"><b>Product Palette</b><span>Peta produk dari rambut sampai kaki</span><i aria-hidden="true">›</i></button>
       <button type="button" data-tim="mcn" data-buka="kandidat"><b>Kandidat</b><span>Audisi, tes kamera, bootcamp, dan rapor kandidat host</span><i aria-hidden="true">›</i></button>
@@ -226,6 +236,7 @@ body.mode-suara .orb-tombol .orb{--s:min(360px,72vw)}
   </main>
   <div class="kamera hidden" id="kamera" aria-label="Kamera aktif"><video muted playsinline></video><span>Kamera aktif</span></div>
   <main id="m-laporan" class="menu-isi hidden"><iframe class="frame bening" id="f-laporan" title="Laporan harian" loading="lazy"></iframe></main>
+  <main id="m-tap" class="menu-isi hidden"><iframe class="frame bening" id="f-tap" title="Kerja TAP" loading="lazy"></iframe></main>
   <main id="m-tugas" class="menu-isi hidden"><iframe class="frame bening" id="f-tugas" title="Tugas hari ini" loading="lazy"></iframe></main>
   <main id="m-onboarding" class="menu-isi hidden"><iframe class="frame bening" id="f-onboarding" title="Onboarding" loading="lazy" allow="fullscreen; autoplay" allowfullscreen></iframe></main>
   <main id="m-tes" class="menu-isi hidden"><iframe class="frame bening" id="f-tes" title="Tes" loading="lazy"></iframe></main>
@@ -333,8 +344,9 @@ function bukaMenu(m){
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.m === m)));
   document.querySelectorAll('.menu-isi').forEach(x => x.classList.toggle('hidden', x.id !== 'm-' + m));
   if (m === 'palette' && !$('f-palette').src) $('f-palette').src = 'assets/aura/palette.html?v=202611261200';
+  if (m === 'tap' && !$('f-tap').src) $('f-tap').src = 'assets/aura/tap.html?v=202612181700';
   if (m === 'laporan') $('f-laporan').src = 'assets/aura/laporan.html?v=202612171130'; // muat ulang tiap dibuka supaya angka terbaru
-  if (m === 'tugas') $('f-tugas').src = 'assets/aura/tugas.html?v=202611272030'; // muat ulang tiap dibuka supaya status terbaru
+  if (m === 'tugas') $('f-tugas').src = 'assets/aura/tugas.html?v=202612181700'; // muat ulang tiap dibuka supaya status terbaru
   if (m === 'tes') $('f-tes').src = 'assets/aura/tes.html?v=202611261200';
   if (m === 'riset' && !$('f-riset').src) $('f-riset').src = 'assets/aura/riset.html?v=202611261200';
   if (m === 'ip' && !$('f-ip').src) $('f-ip').src = 'assets/aura/ip.html?v=202611261200';
@@ -386,14 +398,30 @@ async function mulai(dariTombol){
   aturTim(data.tim);
   salam(data.nama);
   let m = 'beranda'; try { m = localStorage.getItem('aura-menu') || 'beranda'; } catch (e) {}
-  bukaMenu(['beranda','tugas','laporan','palette','tes','onboarding','kandidat','lab','ip','riset'].includes(m) ? m : 'beranda');
+  bukaMenu(['beranda','tugas','tap','laporan','palette','tes','onboarding','kandidat','lab','ip','riset'].includes(m) ? m : 'beranda');
   if (dariTombol){ if (window.adeganMulai) adeganMulai(); if (suaraNyala() && window.auraIntro) auraIntro(); }
   Aura.mulai({ sb, url: SUPABASE_URL, anon: SUPABASE_ANON_KEY, nama: data.nama });
   cekTes();
   cekLab();
   cekRiset();
+  cekPengingat();
   nyalakanIndra();
   return true;
+}
+
+/* ---------- pengingat di Aura (pengganti Lark): setor tugas 16.30, saldo Kalodata untuk pimpinan ---------- */
+async function cekPengingat(){
+  clearTimeout(window._pengingatT); window._pengingatT = setTimeout(cekPengingat, 5 * 60 * 1000);
+  let p; try { const r = await sb.rpc('aura_pengingat'); if (r.error) return; p = r.data; } catch (e) { return; }
+  const isi = [];
+  const belum = (p.tugas_total || 0) - (p.tugas_setor || 0);
+  if (p.tugas_total > 0 && belum > 0 && p.jam >= '16:30')
+    isi.push(`<div class="isi"><p><b>Waktunya setor tugas.</b> ${belum} dari ${p.tugas_total} belum disetor, batas jam 17.00.</p><button class="btn primary" type="button" data-ke="tugas">Setor sekarang</button></div>`);
+  if (p.pimpinan && p.saldo_kalodata != null && Number(p.saldo_kalodata) < 4)
+    isi.push(`<div class="isi ${Number(p.saldo_kalodata) < 3 ? 'bahaya' : ''}"><p><b>Saldo Kalodata ${String(p.saldo_kalodata).replace('.', ',')} kredit.</b> ${Number(p.saldo_kalodata) < 3 ? 'Tarikan data otomatis sudah berhenti. Isi saldo supaya hunting dan palette pasar jalan lagi.' : 'Satu tarikan harian memakai sekitar 1 kredit. Di bawah 3, tarikan otomatis berhenti.'}</p><a class="btn" href="https://www.kalodata.com" target="_blank" rel="noopener">Buka Kalodata</a></div>`);
+  $('pengingat').innerHTML = isi.join('');
+  $('pengingat').classList.toggle('hidden', !isi.length);
+  $('pengingat').querySelectorAll('[data-ke]').forEach(b => b.onclick = () => bukaMenu(b.dataset.ke));
 }
 
 /* ---------- menu per tim: TAP (Product Palette, Riset Pasar) dan MCN (Lab Live, Studio IP).

@@ -1252,6 +1252,38 @@ input[type=file]::file-selector-button{border:0;background:var(--pink);color:#ff
 .hkf2-seg{display:grid;background:#F1ECF1;border-radius:14px;padding:4px;gap:4px}
 .hkf2-seg button{min-height:40px;border:none;border-radius:10px;background:transparent;font-weight:800;font-size:12.5px;color:var(--gray-text);cursor:pointer;font-family:inherit}
 .hkf2-seg button.on{background:#fff;color:var(--dark);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.hkf2-harga{background:#fff;border:1.5px solid var(--border);border-radius:14px;padding:10px 10px 0;margin-bottom:8px}
+.hkf2-harga>b{display:block;font-size:12.5px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hkf2-harga label{display:block;font-size:11px;font-weight:700;color:var(--gray-text)}
+textarea.hkf2-in{padding:10px 12px;line-height:1.45}
+.hk-harga-ev{color:var(--pink);font-weight:800}
+/* Event B: hitung mundur + satu produk utama (dummy yang dipilih skp 18 Des 2026) */
+.ev-b{background:var(--dark);color:#FFF0F6;border-radius:24px;padding:18px 16px;margin-bottom:12px;display:grid;gap:14px}
+.ev-b-atas{text-align:center;display:grid;gap:4px}
+.ev-b-atas span{font-size:12.5px;font-weight:700;color:#F472A8}
+.ev-b-atas b{font-size:22px;font-weight:800}
+.ev-b-hitung{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ev-b-hitung div{background:var(--pink);border-radius:16px;padding:12px 0;text-align:center}
+.ev-b-hitung b{display:block;font-size:30px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.ev-b-hitung span{font-size:11.5px;font-weight:700}
+.ev-b-hitung .denyut{animation:evDenyut 2.4s ease-in-out infinite}
+@keyframes evDenyut{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.ev-b-kartu{background:#FFF0F6;color:var(--dark);border-radius:20px;padding:14px;display:grid;gap:10px}
+.ev-b-foto{width:100%;aspect-ratio:16/9;border-radius:14px;background:var(--pink-light);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:30px}
+.ev-b-foto img{width:100%;height:100%;object-fit:cover}
+.ev-b-nm{font-size:15.5px;font-weight:800;line-height:1.25}
+.ev-b-harga{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ev-b-harga b{font-size:23px;font-weight:800;color:var(--pink)}
+.ev-b-harga s{font-size:13.5px;color:var(--gray-text)}
+.ev-b-chip{display:flex;gap:6px;flex-wrap:wrap}
+.ev-b-chip span{font-size:11.5px;font-weight:800;border-radius:999px;padding:5px 10px;background:#E1F5EE;color:#085041}
+.ev-b-chip span.emas{background:#FAEEDA;color:#854F0B}
+.ev-b-tombol{width:100%;min-height:50px;border:0;border-radius:14px;background:var(--pink);color:#fff;font:inherit;font-weight:800;font-size:15px;cursor:pointer;transition:transform .12s cubic-bezier(.23,1,.32,1)}
+.ev-b-tombol:active{transform:scale(.97)}
+.ev-b-tombol.ok{background:#E1F5EE;color:#085041}
+.ev-b-ket{font-size:12px;color:var(--gray-text);text-align:center}
+.ev-b-aturan{font-size:12.5px;line-height:1.5;white-space:pre-line;background:#fff;border-radius:14px;padding:10px 12px}
+@media (prefers-reduced-motion:reduce){.ev-b-hitung .denyut{animation:none}}
 .hkf2-note{font-size:12px;line-height:1.5;background:var(--pink-pale);border-radius:12px;padding:10px 12px;margin-top:10px}
 .hkf2-lv{position:relative;display:flex;gap:10px;align-items:flex-start;border-radius:16px;padding:12px;margin-bottom:8px}
 .hkf2-lv .n{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.85);color:#412402;display:flex;align-items:center;justify-content:center;font-weight:800;flex-shrink:0;margin-top:16px}
@@ -1361,10 +1393,6 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 </head>
 <body>
-
-<div class="catchup-popup-bg" id="catchup-popup-bg">
-  <div class="catchup-popup-box" id="catchup-popup-box"></div>
-</div>
 
 <div class="login-overlay" id="login-screen">
   <div class="login-box">
@@ -1497,8 +1525,9 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
   
   <div class="hero-banner-wrap"><img src="https://raw.githubusercontent.com/samudrakartikapratama-ai/Girlhood-Den-Community/main/assets/banners/banner-welcome.jpg" alt="Selamat Datang di Sistem Baru"></div>
 <div class="icon-grid">
-    <div class="icon-card" onclick="openModal('m-i1'); loadDashboardInternal();"><div class="icon-emoji">📊</div><div class="icon-label">Dashboard</div></div>
-    <div class="icon-card" onclick="openModal('m-i2'); loadBelumPosting();"><div class="icon-emoji">⏰</div><div class="icon-label">Belum Posting</div></div>
+    <!-- data-pindah-aura: menu yang sekarang dikerjakan di Aura (Laporan harian, Tugas, Kerja TAP). Disembunyikan, tidak dihapus. -->
+    <div class="icon-card" hidden data-pindah-aura onclick="openModal('m-i1'); loadDashboardInternal();"><div class="icon-emoji">📊</div><div class="icon-label">Dashboard</div></div>
+    <div class="icon-card" hidden data-pindah-aura onclick="openModal('m-i2'); loadBelumPosting();"><div class="icon-emoji">⏰</div><div class="icon-label">Belum Posting</div></div>
     <div class="icon-card" onclick="openModal('m-i3'); loadPendingMembers();"><div class="icon-emoji">🪪</div><div class="icon-label">Verifikasi Member</div></div>
     <div class="icon-card" onclick="openModal('m-i4'); loadBrandTerdaftar();"><div class="icon-emoji">🏢</div><div class="icon-label">Daftar Brand</div></div>
     <div class="icon-card" onclick="openModal('m-i5'); loadHotProductsManage(); populateHpBrandSelect();"><div class="icon-emoji">🔥</div><div class="icon-label">Hot Product Live</div></div>
@@ -1511,16 +1540,17 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
     <div class="icon-card" onclick="openModal('m-i7'); loadNotifications();"><div class="icon-badge" id="notif-badge" style="display:none">0</div><img class="icon-img-custom" src="https://raw.githubusercontent.com/samudrakartikapratama-ai/Girlhood-Den-Community/main/assets/icons/notifikasi.png" alt="Notifikasi"><div class="icon-label">Notifikasi</div></div>
     <div class="icon-card" onclick="openOwnerGateDb()"><div class="icon-emoji">📇</div><div class="icon-label">Database Creator</div></div>
     <div class="icon-card" onclick="openModal('m-i-live'); iLiveTab('akan');"><div class="icon-emoji">🔴</div><div class="icon-label">Rencana Live</div></div>
-    <div class="icon-card" onclick="bukaHkInternal()"><div class="icon-emoji">🧭</div><div class="icon-label">Harta Karun</div></div>
-    <div class="icon-card" onclick="openModal('m-i-hampir'); loadHampirNaikTier();"><div class="icon-emoji">📈</div><div class="icon-label">Hampir Naik Tier</div></div>
+    <div class="icon-card" onclick="bukaHkInternal()"><div class="icon-emoji">🧭</div><div class="icon-label">Event &amp; Harta Karun</div></div>
+    <div class="icon-card" hidden data-pindah-aura onclick="openModal('m-i-hampir'); loadHampirNaikTier();"><div class="icon-emoji">📈</div><div class="icon-label">Hampir Naik Tier</div></div>
     <div class="icon-card" onclick="openModal('m-i15'); loadSelfReportPending();"><div class="icon-emoji">📸</div><div class="icon-label">Self Report</div><span class="notif-dot" id="sr-menu-badge" style="display:none"></span></div>
-    <div class="icon-card" onclick="openModal('m-i16'); loadLeaderboard();"><div class="icon-emoji">🏆</div><div class="icon-label">Leaderboard Poin</div></div>
+    <div class="icon-card" hidden data-pindah-aura onclick="openModal('m-i16'); loadLeaderboard();"><div class="icon-emoji">🏆</div><div class="icon-label">Leaderboard Poin</div></div>
     <div class="icon-card" onclick="openModal('m-i17'); loadRevokeList();"><div class="icon-emoji">↩️</div><div class="icon-label">Revoke Keputusan</div></div>
     <div class="icon-card" onclick="openModal('m-i19'); loadAeEscalatedDrafts();"><div class="icon-emoji">⚖️</div><div class="icon-label">Eskalasi Draft Endorsement</div></div>
-    <div class="icon-card" onclick="openModal('m-i18'); loadAeHunting();"><div class="icon-emoji">🎯</div><div class="icon-label">Hunting Produk (AE)</div></div>
+    <div class="icon-card" hidden data-pindah-aura onclick="openModal('m-i18'); loadAeHunting();"><div class="icon-emoji">🎯</div><div class="icon-label">Hunting Produk (AE)</div></div>
     <div class="icon-card" onclick="openModal('m-i21'); loadGerbangVerifikasi();"><div class="icon-emoji">🪪</div><div class="icon-label">Gerbang Verifikasi</div></div>
         <div class="icon-card" onclick="openModal('m-i20'); loadRekomendasiBrands();"><div class="icon-emoji">🏆</div><div class="icon-label">Pilihan Girlhood Den</div></div>
     <div class="icon-card" onclick="bukaGdlcInternal()"><div class="icon-emoji">👑</div><div class="icon-label">GDLC</div></div>
+    <div class="icon-card" onclick="window.open('/aura.html','_blank')"><div class="icon-emoji">✨</div><div class="icon-label">Aura</div></div>
     <div class="icon-card" onclick="window.open('/kantor.html','_blank')"><div class="icon-emoji">🤖</div><div class="icon-label">Kantor AI</div></div>
   </div>
 </div>
@@ -1927,11 +1957,6 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
   <div id="b6-notif-list"><div class="card-sub">Memuat data...</div></div>
 </div></div>
 
-<div class="modal-bg" id="m-b8"><div class="modal-box"><button class="modal-close" title="Kembali" onclick="closeModal('m-b8')">‹ ✕</button>
-  <div class="modal-title">🤝 Catch Up Meeting</div>
-  <div class="card-sub">Jadwal diskusi yang sudah dikonfirmasi antara kamu dan tim kami.</div>
-  <div id="catchup-list-brand" style="margin-top:10px"><div class="card-sub">Memuat data...</div></div>
-</div></div>
 
 <div class="popup-bg" id="version-notif-popup" style="display:none;position:fixed;inset:0;background:rgba(74,43,71,.6);z-index:9999;align-items:center;justify-content:center;padding:20px">
   <div style="background:#fff;border-radius:26px;max-width:380px;width:100%;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.4)">
@@ -2392,14 +2417,6 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
   <div id="creatordb-pager" class="cdb-pager"></div>
 </div></div>
 
-<div class="modal-bg" id="m-i14"><div class="modal-box" style="max-width:820px"><button class="modal-close" title="Kembali" onclick="closeModal('m-i14')">‹ ✕</button>
-  <div class="modal-title">🤝 Catch Up Meeting</div>
-  <div class="card-sub">Permintaan meeting yang butuh kamu terima & generate link, plus semua meeting yang sudah dikonfirmasi.</div>
-  <div class="card-title" style="margin-top:10px">Perlu Aksi Kamu</div>
-  <div id="catchup-pending-internal"><div class="card-sub">Memuat data...</div></div>
-  <div class="card-title" style="margin-top:14px">Sudah Dikonfirmasi</div>
-  <div id="catchup-list-internal"><div class="card-sub">Memuat data...</div></div>
-</div></div>
 
 <div class="modal-bg" id="m-i15"><div class="modal-box"><button class="modal-close" title="Kembali" onclick="closeModal('m-i15')">‹ ✕</button>
   <div class="modal-title">📸 Self Report</div>
@@ -6722,6 +6739,19 @@ async function logout(){
     document.getElementById('login-screen').style.display='';
 }
   
+// Tautan dari Aura (?buka=...) langsung membuka menu internal yang dituju setelah login.
+const BUKA_INTERNAL = {
+  'm-i-hk': function(){ bukaHkInternal(); },
+  'm-i7': function(){ openModal('m-i7'); loadNotifications(); }
+};
+function bukaDariTautan(){
+  const q = new URLSearchParams(location.search), k = q.get('buka');
+  if(!k || !BUKA_INTERNAL[k]) return;
+  q.delete('buka');
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  setTimeout(BUKA_INTERNAL[k], 300);
+}
+
   function enterApp(role){
   document.getElementById('login-screen').style.display='none';
   document.getElementById('app-'+role).classList.add('active');
@@ -6733,6 +6763,7 @@ async function logout(){
   if(role === 'internal'){
     checkSelfReportBadge();
     subscribeSelfReportRealtime();
+    bukaDariTautan();
   }
   if(role === 'creator'){
     setTimeout(function(){ checkMandatoryEducation(); }, 800);
@@ -8676,7 +8707,7 @@ async function loadBrandTerdaftar(){
   const searchInput = document.getElementById('brand-terdaftar-search');
   if(searchInput) searchInput.value = '';
 
-  const { data, error } = await db.from('brands').select('id, nama_brand, komisi_percent, logo_url, is_priority, brand_products(id)').eq('is_active', true).order('nama_brand', { ascending: true });
+  const { data, error } = await db.from('brands').select('id, nama_brand, komisi_percent, logo_url, brand_products(id)').eq('is_active', true).order('nama_brand', { ascending: true });
 
   if(error){
     container.innerHTML = '<div class="card-sub" style="color:var(--red)">Gagal memuat data.</div>';
@@ -8710,7 +8741,6 @@ function renderBrandTerdaftarList(brands){
       + '<div style="display:flex;align-items:center;min-width:0">'+logoHtml+'<div style="min-width:0"><b>'+b.nama_brand+'</b><div class="card-sub">Komisi '+komisi+' · '+(b.brand_products||[]).length+' produk</div></div></div>'
       + '<div style="display:flex;gap:6px;flex-shrink:0">'
       + '<button class="btn btn-outline btn-sm" title="Copy semua link produk brand ini" onclick="copyAllProductLinks(\''+b.id+'\', \''+b.nama_brand.replace(/'/g,"\\'")+'\', this)">📋 Copy All</button>'
-      + '<button class="btn btn-outline btn-sm" title="Prioritas Catch Up Meeting" onclick="togglePriorityBrand(\''+b.id+'\', '+(!b.is_priority)+')">'+(b.is_priority?'⭐':'☆')+'</button>'
       + '<button class="btn btn-outline btn-sm" onclick="editBrand(\''+b.id+'\')">Edit</button>'
       + '</div></div>';
   }).join('') + '<div class="size-note" style="text-align:center;margin-top:6px">Menampilkan '+brands.length+' dari '+allBrandsTerdaftarCache.length+' brand.</div>';
@@ -11146,9 +11176,11 @@ function hkTangga(levels, warna){ return (levels || []).map(function(l){ return 
 function hkProdukBaris(p, gelap){
   const foto = p.foto ? '<img src="' + fotoKecil(p.foto) + '" alt="" loading="lazy">' : '<span>🛍️</span>';
   return '<div class="hk-pr"><div class="hk-pr-ft">' + foto + '</div><div class="hk-pr-tx"><b>' + escHtml(p.nama || '-') + '</b><span>'
-    + (p.komisi != null ? 'Komisi ' + p.komisi + '%' : '') + (p.harga ? ' · ' + hkRp(p.harga) : '') + '</span></div>'
+    + (p.komisi != null ? 'Komisi ' + p.komisi + '%' : '')
+    + (p.harga_event ? ' · <b class="hk-harga-ev">' + hkRpPenuh(p.harga_event) + '</b> <s>' + hkRpPenuh(p.harga_normal || p.harga) + '</s>' : (p.harga ? ' · ' + hkRp(p.harga) : '')) + '</span></div>'
     + (p.link ? '<button type="button" class="hk-salin" style="background:' + gelap + '" onclick="hkSalin(this,\'' + escHtml(p.link) + '\')">🔗 Salin link</button>' : '') + '</div>';
 }
+function hkRpPenuh(n){ return 'Rp' + Math.round(Number(n || 0)).toLocaleString('id-ID'); }
 function hkSalin(btn, link){ navigator.clipboard.writeText(link); const t = btn.textContent; btn.textContent = 'Tersalin ✓'; setTimeout(function(){ btn.textContent = t; }, 1500); }
 function hkKlasemenHtml(rows, opsi){
   opsi = opsi || {};
@@ -11204,12 +11236,21 @@ function hkfHariIni(){ return hkfTglStr(new Date()); }
 function hkfJumlahHari(a, b){ return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000) + 1; }
 function hkfAngka(v){ return Number(String(v || '').replace(/\D/g, '')) || 0; }
 function hkfRibuan(n){ return n ? Number(n).toLocaleString('id-ID') : ''; }
-async function hkBrandForm(id){
+// opsi.internal: BD/AE membuat event atas nama brand (opsi.brandId, opsi.namaBrand) dari menu internal.
+async function hkBrandForm(id, opsi){
+  opsi = opsi || {};
+  const internal = !!opsi.internal;
   const c = id ? (window._hkBrandCache || []).find(function(x){ return x.id === id; }) : null;
-  const el = document.getElementById('hkb-isi');
+  const wadah = internal ? 'hki-isi' : 'hkb-isi';
+  const brandId = internal ? opsi.brandId : currentSession.brandId;
+  const el = document.getElementById(wadah);
   el.innerHTML = '<div class="card-sub">Memuat produk...</div>';
-  const [cfgP, prodRes] = await Promise.all([db.rpc('hk_cfg', { k: 'hk_max_produk' }), db.from('brand_products').select('id, nama_produk, foto_urls, komisi_percent, harga').eq('brand_id', currentSession.brandId).eq('is_frozen', false).order('nama_produk')]);
+  const [cfgP, prodRes] = await Promise.all([db.rpc('hk_cfg', { k: 'hk_max_produk' }), db.from('brand_products').select('id, nama_produk, foto_urls, komisi_percent, harga').eq('brand_id', brandId).eq('is_frozen', false).order('nama_produk')]);
+  const harga = {};
+  if(c) c.produk.forEach(function(p){ harga[p.id] = { normal: p.harga_normal || p.harga || 0, event: p.harga_event || 0 }; });
   window._hkf = {
+    internal: internal, wadah: wadah, brandId: brandId, namaBrand: internal ? (opsi.namaBrand || '') : '',
+    harga: harga, ketentuan: c ? (c.ketentuan || '') : '', poinKali: c ? (c.poin_kali || 1) : 1,
     id: c ? c.id : null, langkah: 1, maxProduk: Number(cfgP.data || 3), semuaProduk: prodRes.data || [], cari: '',
     produk: c ? c.produk.map(function(p){ return p.id; }) : [], nama: c ? c.nama : '',
     mulai: c ? c.mulai : '', selesai: c ? c.selesai : '', payday: c ? !!c.payday : false, cepat: c ? 'atur' : '',
@@ -11220,15 +11261,16 @@ async function hkBrandForm(id){
   hkfRender();
 }
 function hkfRender(){
-  const f = window._hkf, el = document.getElementById('hkb-isi');
-  const judul = ['Pilih produk andalanmu', 'Kapan dan lewat apa?', 'Susun tangga hadiah', 'Cek sebelum kirim'][f.langkah - 1];
-  const sub = ['Maksimal ' + f.maxProduk + ' produk. Penjualan produk ini yang dihitung.', 'Beri nama, pilih periode, dan cara hitungnya.', 'Makin tinggi penjualannya, makin besar hadiahnya.', 'AE kami akan meninjau sebelum tayang.'][f.langkah - 1];
+  const f = window._hkf, el = document.getElementById(f.wadah);
+  const judul = ['Pilih produk andalanmu', 'Kapan, harga, dan ketentuan', 'Susun tangga hadiah', 'Cek sebelum kirim'][f.langkah - 1];
+  const sub = ['Maksimal ' + f.maxProduk + ' produk. Penjualan produk ini yang dihitung.', 'Isi jauh hari supaya creator sempat minta sampel dan posting sebelum event.', 'Makin tinggi penjualannya, makin besar hadiahnya.', f.internal ? 'Event ini akan masuk daftar Menunggu. Setujui seperti biasa supaya tayang.' : 'AE kami akan meninjau sebelum tayang.'][f.langkah - 1];
   let isi = '';
   if(f.langkah === 1) isi = hkfLangkah1();
   if(f.langkah === 2) isi = hkfLangkah2();
   if(f.langkah === 3) isi = hkfLangkah3();
   if(f.langkah === 4) isi = hkfLangkah4();
-  el.innerHTML = '<button type="button" class="rek-back" onclick="hkBrandList()">‹ Semua Harta Karun</button>'
+  el.innerHTML = '<button type="button" class="rek-back" onclick="' + (f.internal ? 'hkInternalList()' : 'hkBrandList()') + '">‹ ' + (f.internal ? 'Semua event' : 'Semua Harta Karun') + '</button>'
+    + (f.internal ? '<div class="hkf2-lbl">Untuk brand: <b>' + escHtml(f.namaBrand) + '</b></div>' : '')
     + '<div class="hkf2-lbl">Langkah ' + f.langkah + ' dari 4</div><div class="hkf2-stp">' + [1, 2, 3, 4].map(function(i){ return '<span class="' + (i <= f.langkah ? 'on' : '') + '"></span>'; }).join('') + '</div>'
     + '<div class="hkf2-jdl">' + judul + '</div><div class="hkf2-sub">' + sub + '</div>'
     + '<div id="hkf2-isi">' + isi + '</div>' + hkfBar();
@@ -11241,7 +11283,7 @@ function hkfBar(){
       + '<b>' + f.produk.length + ' dari ' + f.maxProduk + ' dipilih</b><button type="button" onclick="hkfLanjut()"' + (f.produk.length ? '' : ' disabled') + '>Lanjut</button></div>';
   }
   return '<div class="hkf2-nav"><button type="button" class="kb" onclick="hkfKembali()">Kembali</button>'
-    + (f.langkah < 4 ? '<button type="button" class="lj" onclick="hkfLanjut()">Lanjut</button>' : '<button type="button" class="lj" onclick="hkfKirim(this)">Kirim ke AE</button>') + '</div>';
+    + (f.langkah < 4 ? '<button type="button" class="lj" onclick="hkfLanjut()">Lanjut</button>' : '<button type="button" class="lj" onclick="hkfKirim(this)">' + (f.internal ? 'Simpan event' : 'Kirim ke AE') + '</button>') + '</div>';
 }
 function hkfLangkah1(){
   const f = window._hkf, q = f.cari.toLowerCase();
@@ -11299,7 +11341,22 @@ function hkfLangkah2(){
     + (ada ? '<div class="hkf2-rng">📅 <b>' + hkTgl(f.mulai) + ' – ' + hkTgl(f.selesai) + '</b><span>' + hkfJumlahHari(f.mulai, f.selesai) + ' hari' + (f.payday ? ' · payday' : '') + '</span></div>' : '')
     + '<div class="hkf2-k">Dihitung dari penjualan lewat</div>' + seg('jalur', [['video', 'Video'], ['live', 'Live'], ['keduanya', 'Keduanya']])
     + '<div class="hkf2-k">Target dihitung</div>' + seg('mode', [['per_creator', 'Per creator'], ['gabungan', 'Gabungan peserta']])
-    + '<div class="hkf2-note">' + (f.mode === 'gabungan' ? 'Gabungan: semua penjualan peserta dijumlah. Kalau target tembus, hadiah untuk peserta dengan penjualan tertinggi sesuai kuota.' : 'Per creator: setiap creator yang tembus target dapat hadiah, sesuai kuota pemenang.') + '</div>';
+    + '<div class="hkf2-note">' + (f.mode === 'gabungan' ? 'Gabungan: semua penjualan peserta dijumlah. Kalau target tembus, hadiah untuk peserta dengan penjualan tertinggi sesuai kuota.' : 'Per creator: setiap creator yang tembus target dapat hadiah, sesuai kuota pemenang.') + '</div>'
+    + '<div class="hkf2-k">Harga selama event <span>opsional</span></div>'
+    + f.produk.map(function(id){
+        const p = f.semuaProduk.find(function(x){ return x.id === id; }); if(!p) return '';
+        const h = f.harga[id] || (f.harga[id] = { normal: p.harga || 0, event: 0 });
+        return '<div class="hkf2-harga"><b>' + escHtml(p.nama_produk) + '</b><div class="hkf2-dua">'
+          + '<label>Harga normal<input class="hkf2-in" inputmode="numeric" placeholder="120.000" value="' + hkfRibuan(h.normal) + '" oninput="hkfSetHarga(\'' + escHtml(id) + '\',\'normal\',this)"></label>'
+          + '<label>Harga event<input class="hkf2-in" inputmode="numeric" placeholder="89.000" value="' + hkfRibuan(h.event) + '" oninput="hkfSetHarga(\'' + escHtml(id) + '\',\'event\',this)"></label></div></div>';
+      }).join('')
+    + '<div class="hkf2-k">Ketentuan untuk creator <span>opsional</span></div>'
+    + '<textarea class="hkf2-in" rows="3" maxlength="800" placeholder="Contoh: posting paling lambat H-1, wajib pakai link Saturnine, live minimal 1 jam" oninput="window._hkf.ketentuan=this.value">' + escHtml(f.ketentuan) + '</textarea>';
+}
+function hkfSetHarga(id, k, el){
+  const f = window._hkf, n = hkfAngka(el.value);
+  (f.harga[id] = f.harga[id] || { normal: 0, event: 0 })[k] = n;
+  const pos = el.value.length - el.selectionStart; el.value = hkfRibuan(n); const q = Math.max(0, el.value.length - pos); el.setSelectionRange(q, q);
 }
 function hkfLangkah3(){
   const f = window._hkf;
@@ -11327,12 +11384,15 @@ function hkfLangkah4(){
   const f = window._hkf;
   const pilih = f.produk.map(function(id){ return f.semuaProduk.find(function(p){ return p.id === id; }); }).filter(Boolean);
   const lv = f.level.slice().sort(function(a, b){ return a.target - b.target; });
-  const brand = (currentSession.brandData && currentSession.brandData.nama_brand) || '';
+  const brand = f.internal ? f.namaBrand : ((currentSession.brandData && currentSession.brandData.nama_brand) || '');
   return '<div class="hkf2-prev"><div class="b">' + escHtml(brand) + '</div><div class="n">' + escHtml(f.nama) + '</div>'
     + '<div class="s">' + hkTgl(f.mulai) + ' – ' + hkTgl(f.selesai) + (f.payday ? ' · Payday' : '') + ' · ' + HK_JALUR[f.jalur] + ' · ' + (f.mode === 'gabungan' ? 'gabungan' : 'per creator') + '</div>'
     + '<div class="ft">' + pilih.map(function(p){ const ft = Array.isArray(p.foto_urls) && p.foto_urls[0]; return '<i>' + (ft ? '<img src="' + fotoKecil(ft) + '" alt="">' : '') + '</i>'; }).join('') + '</div>'
     + '<div class="lv">' + lv.map(function(l){ return '<span>Target ' + hkRp(l.target) + ' · Hadiah ' + hkHadiah(l.hadiah) + ' · ' + l.kuota + ' pemenang</span>'; }).join('') + '</div>'
-    + (hkfBenefit().length ? '<div class="s" style="margin-top:8px">Bonus peserta: ' + hkfBenefit().map(escHtml).join(', ') + '</div>' : '') + '</div>'
+    + (hkfBenefit().length ? '<div class="s" style="margin-top:8px">Bonus peserta: ' + hkfBenefit().map(escHtml).join(', ') + '</div>' : '')
+    + pilih.filter(function(p){ return f.harga[p.id] && f.harga[p.id].event; }).map(function(p){ return '<div class="s" style="margin-top:6px">' + escHtml(p.nama_produk) + ': <b>' + hkRpPenuh(f.harga[p.id].event) + '</b> <s>' + hkRpPenuh(f.harga[p.id].normal) + '</s></div>'; }).join('')
+    + (f.ketentuan.trim() ? '<div class="s" style="margin-top:8px;white-space:pre-line">Ketentuan: ' + escHtml(f.ketentuan.trim()) + '</div>' : '') + '</div>'
+    + (f.internal ? '<label class="hkf2-cek"><input type="checkbox"' + (f.poinKali === 2 ? ' checked' : '') + ' onchange="window._hkf.poinKali=this.checked?2:1"> Poin dobel untuk peserta (poin penjualan event diberikan sekali lagi saat pemenang ditetapkan)</label>' : '')
     + '<div class="hkf2-note">Begitu tayang, produk dan target terkunci sampai periode selesai. Komisi mengikuti yang sudah diatur AE. Semua tier creator bisa ikut.</div>';
 }
 function hkfCek(langkah){
@@ -11344,6 +11404,10 @@ function hkfCek(langkah){
     if(f.selesai < f.mulai) return 'Tanggal selesai harus setelah tanggal mulai.';
     if(f.mulai < hkfHariIni()) return 'Tanggal mulai tidak boleh di masa lalu.';
     if(hkfJumlahHari(f.mulai, f.selesai) > 31) return 'Periode maksimal 31 hari.';
+    for(let i = 0; i < f.produk.length; i++){
+      const h = f.harga[f.produk[i]];
+      if(h && h.event && (!h.normal || h.event >= h.normal)) return 'Harga event harus lebih murah dari harga normal.';
+    }
   }
   if(langkah === 3){
     for(let i = 0; i < f.level.length; i++){
@@ -11353,16 +11417,22 @@ function hkfCek(langkah){
   }
   return '';
 }
-function hkfLanjut(){ const f = window._hkf, salah = hkfCek(f.langkah); if(salah){ alert(salah); return; } f.langkah++; hkfRender(); document.getElementById('hkb-isi').scrollIntoView({ block: 'start' }); }
+function hkfLanjut(){ const f = window._hkf, salah = hkfCek(f.langkah); if(salah){ alert(salah); return; } f.langkah++; hkfRender(); document.getElementById(f.wadah).scrollIntoView({ block: 'start' }); }
 function hkfKembali(){ const f = window._hkf; if(f.langkah > 1){ f.langkah--; hkfRender(); } }
 async function hkfKirim(btn){
   const f = window._hkf;
+  const label = btn.textContent;
   btn.disabled = true; btn.textContent = 'Mengirim...';
-  const { error } = await db.rpc('brand_hk_simpan', { p: { id: f.id, nama: f.nama.trim(), produk: f.produk, mulai: f.mulai, selesai: f.selesai, payday: f.payday, jalur: f.jalur, mode: f.mode,
-    level: f.level.slice().sort(function(a, b){ return a.target - b.target; }), benefit: hkfBenefit(), tier_min: '' } });
-  btn.disabled = false; btn.textContent = 'Kirim ke AE';
+  const harga = {};
+  f.produk.forEach(function(id){ const h = f.harga[id]; if(h && (h.normal || h.event)) harga[id] = { normal: h.normal || null, event: h.event || null }; });
+  const p = { id: f.id, nama: f.nama.trim(), produk: f.produk, mulai: f.mulai, selesai: f.selesai, payday: f.payday, jalur: f.jalur, mode: f.mode,
+    level: f.level.slice().sort(function(a, b){ return a.target - b.target; }), benefit: hkfBenefit(), tier_min: '', harga: harga, ketentuan: f.ketentuan.trim(), poin_kali: f.poinKali };
+  const { error } = f.internal ? await db.rpc('internal_hk_simpan', { p_brand: f.brandId, p: p }) : await db.rpc('brand_hk_simpan', { p: p });
+  btn.disabled = false; btn.textContent = label;
   if(error){ alert(hkPesanError(error)); return; }
-  window._hkf = null; showToast('Terkirim ke AE untuk disetujui'); hkBrandList();
+  window._hkf = null;
+  if(f.internal){ showToast('Event tersimpan. Setujui di tab Menunggu supaya tayang.'); window._hkFilter = 'menunggu'; hkInternalList(); }
+  else { showToast('Terkirim ke AE untuk disetujui'); hkBrandList(); }
 }
 
 // ---------- DETAIL & RACE (brand / internal / creator) ----------
@@ -11376,10 +11446,13 @@ async function hkDetail(id, peran){
   const kembali = peran === 'brand' ? 'hkBrandList()' : (peran === 'internal' ? 'hkInternalList()' : 'hkCreatorSemua()');
   const sisa = hkSisaHari(c.selesai);
   let html = '<button type="button" class="rek-back" onclick="' + kembali + '">‹ Kembali</button>'
+    + (peran === 'creator' && c.status === 'tayang' && sisa >= 0 ? evBHtml(c) : '')
     + '<div class="hk-kartu" style="background:#AFA9EC;color:#26215C"><div class="hk-atas"><span class="hk-chip" style="background:#EEEDFE;color:#3C3489">' + escHtml(c.brand) + '</span>' + hkChipStatus(c.status) + '</div>'
     + '<div class="hk-nm">' + escHtml(c.nama) + '</div><div class="hk-sub">' + hkTgl(c.mulai) + ' – ' + hkTgl(c.selesai) + (c.payday ? ' · Payday' : '') + ' · ' + HK_JALUR[c.jalur] + (c.status === 'tayang' && sisa >= 0 ? ' · sisa ' + sisa + ' hari' : '') + '</div>'
     + '<div class="hk-statrow"><div><b>' + c.peserta + '</b><span>peserta</span></div><div><b>' + hkRp(c.mode === 'gabungan' ? c.total_gmv_peserta : c.total_gmv) + '</b><span>' + (c.mode === 'gabungan' ? 'GMV gabungan' : 'total GMV') + '</span></div><div><b>' + (c.pemenang || []).length + '</b><span>pemenang</span></div></div></div>'
-    + '<div class="hk-judul">Target & hadiah <span>' + (c.mode === 'gabungan' ? 'target gabungan peserta' : 'dihitung per creator') + '</span></div><div class="hk-tangga">' + hkTangga(c.level, '#F6F1F4') + '</div>'
+    + (peran === 'internal' && (c.status === 'tayang' || c.status === 'menunggu') ? hkPoinToggle(c) : '')
+    + (c.ketentuan && peran !== 'creator' ? '<div class="hk-judul">Ketentuan</div><div class="hk-catatan" style="white-space:pre-line;background:#F6F1F4">' + escHtml(c.ketentuan) + '</div>' : '')
+    + '<div class="hk-judul">Target & hadiah <span>' + (c.mode === 'gabungan' ? 'target gabungan peserta' : 'dihitung per creator') + '</span>' + (c.poin_kali === 2 ? '<span class="hk-chip" style="background:#FAEEDA;color:#854F0B">Poin x2</span>' : '') + '</div><div class="hk-tangga">' + hkTangga(c.level, '#F6F1F4') + '</div>'
     + (c.benefit && c.benefit.length ? '<div class="hk-judul">Benefit peserta</div><div class="hk-tangga">' + c.benefit.map(function(b){ return '<span class="hk-anak" style="background:#E1F5EE;color:#085041">' + escHtml(b) + '</span>'; }).join('') + '</div>' : '')
     + '<div class="hk-judul">Produk</div>'
     + (peran === 'creator' && c.status === 'tayang' && sisa >= 0 ? '<div class="hk-sample-ket" style="margin:-2px 0 8px">Sample Harta Karun <b>tanpa kewajiban video</b> dan tidak dihitung kuota. Syaratnya cukup minimal 1 posting atau 1 live produknya selama periode ini.</div>' : '')
@@ -11396,6 +11469,41 @@ async function hkDetail(id, peran){
   if(peran === 'internal' && c.status === 'tayang' && sisa < 0) html += '<button type="button" class="hk-btn-utama" onclick="hkTetapkanPemenang(this,\'' + c.id + '\')">🏆 Tetapkan pemenang</button>';
   if(peran === 'creator' && c.status === 'tayang' && !c.saya_ikut && sisa >= 0) html += '<button type="button" class="hk-btn-utama" onclick="hkIkut(this,\'' + c.id + '\')">Ikut tantangan ini</button>';
   el.innerHTML = html;
+  if(peran === 'creator') evBJalankan();
+}
+
+// ---------- EVENT B (creator): hitung mundur ke tanggal mulai + satu produk utama ----------
+function evBHtml(c){
+  const utama = c.produk.find(function(p){ return p.harga_event; }) || c.produk[0];
+  if(!utama) return '';
+  const mulai = new Date(c.mulai + 'T00:00:00+07:00').getTime(), sudahMulai = Date.now() >= mulai;
+  const st = utama.sample_saya || 'boleh';
+  let tombol;
+  if(st === 'boleh') tombol = '<button type="button" class="ev-b-tombol" onclick="hkMintaSample(this,\'' + c.id + '\',\'' + utama.id + '\')">Ikut event + minta sampel</button>';
+  else if(st === 'punya' && !c.saya_ikut) tombol = '<button type="button" class="ev-b-tombol" onclick="hkIkut(this,\'' + c.id + '\')">Ikut event (kamu sudah punya produknya)</button>';
+  else if(c.saya_ikut || st === 'diproses' || st === 'punya') tombol = '<button type="button" class="ev-b-tombol ok" disabled>' + (st === 'diproses' ? 'Kamu ikut, sampel sedang diproses' : 'Kamu sudah ikut') + '</button>';
+  else tombol = '<button type="button" class="ev-b-tombol" onclick="hkIkut(this,\'' + c.id + '\')">Ikut event</button>';
+  const ket = sudahMulai ? 'Event sedang berjalan, sisa ' + hkSisaHari(c.selesai) + ' hari' : (c.saya_ikut ? 'Posting paling lambat H-1 supaya penjualanmu terhitung dari hari pertama' : 'Minta sampel sekarang supaya sempat posting sebelum event mulai');
+  return '<div class="ev-b"><div class="ev-b-atas"><span>' + escHtml(c.brand) + ' · ' + escHtml(c.nama) + '</span><b>' + (sudahMulai ? 'Berakhir dalam' : 'Mulai dalam') + '</b></div>'
+    + '<div class="ev-b-hitung" data-ev-sampai="' + (sudahMulai ? new Date(c.selesai + 'T23:59:59+07:00').getTime() : mulai) + '"><div><b class="denyut" data-h>0</b><span>hari</span></div><div><b data-j>0</b><span>jam</span></div><div><b data-m>0</b><span>menit</span></div></div>'
+    + '<div class="ev-b-kartu"><div class="ev-b-foto">' + (utama.foto ? '<img src="' + fotoKecil(utama.foto) + '" alt="">' : '🛍️') + '</div>'
+    + '<div class="ev-b-nm">' + escHtml(utama.nama || '-') + '</div>'
+    + (utama.harga_event ? '<div class="ev-b-harga"><b>' + hkRpPenuh(utama.harga_event) + '</b><s>' + hkRpPenuh(utama.harga_normal || utama.harga) + '</s></div>' : (utama.harga ? '<div class="ev-b-harga"><b>' + hkRpPenuh(utama.harga) + '</b></div>' : ''))
+    + '<div class="ev-b-chip">' + (utama.komisi != null ? '<span>Komisi ' + utama.komisi + '%</span>' : '') + (c.poin_kali === 2 ? '<span class="emas">Poin x2 selama event</span>' : '') + (c.produk.length > 1 ? '<span class="emas">+' + (c.produk.length - 1) + ' produk lain di bawah</span>' : '') + '</div>'
+    + tombol + '<div class="ev-b-ket">' + ket + '</div></div>'
+    + (c.ketentuan ? '<div class="ev-b-aturan"><b>Ketentuan</b>\n' + escHtml(c.ketentuan) + '</div>' : '') + '</div>';
+}
+function evBJalankan(){
+  clearInterval(window._evBTimer);
+  const isi = function(){
+    const el = document.querySelector('.ev-b-hitung'); if(!el){ clearInterval(window._evBTimer); return; }
+    const sisa = Math.max(0, Number(el.dataset.evSampai) - Date.now());
+    const h = Math.floor(sisa / 86400000), j = Math.floor(sisa % 86400000 / 3600000), m = Math.floor(sisa % 3600000 / 60000);
+    el.querySelector('[data-h]').textContent = String(h).padStart(2, '0');
+    el.querySelector('[data-j]').textContent = String(j).padStart(2, '0');
+    el.querySelector('[data-m]').textContent = String(m).padStart(2, '0');
+  };
+  isi(); window._evBTimer = setInterval(isi, 30000);
 }
 
 // ---------- INTERNAL ----------
@@ -11414,8 +11522,9 @@ async function hkInternalList(){
     + '<label class="hkf-cek"><input type="checkbox" id="hks-buka"' + (c2.data === 'on' ? ' checked' : '') + '> Buka menu Harta Karun untuk creator</label>'
     + '<button type="button" class="btn btn-primary btn-sm" onclick="hkSimpanSetting(this)">Simpan pengaturan</button></details>'
     + '<div class="rek-tabs" style="grid-template-columns:repeat(4,1fr)">' + [['menunggu', 'Menunggu'], ['tayang', 'Tayang'], ['selesai', 'Selesai'], ['ditolak', 'Ditolak']].map(function(t){ return '<button type="button" class="' + (window._hkFilter === t[0] ? 'on' : '') + '" onclick="window._hkFilter=\'' + t[0] + '\';hkInternalList()">' + t[1] + ' · ' + hitung(t[0]) + '</button>'; }).join('') + '</div>';
+  html = '<button type="button" class="hk-btn-utama" onclick="hkInternalPilihBrand()">＋ Buat event untuk brand</button>' + html;
   const tampil = list.filter(function(x){ return x.status === window._hkFilter; });
-  if(!tampil.length) html += '<div class="rl-kosong">🧭<div>Tidak ada Harta Karun di sini.</div></div>';
+  if(!tampil.length) html += '<div class="rl-kosong">🧭<div>Tidak ada event di sini.</div></div>';
   html += tampil.map(function(c, i){
     const w = HK_WARNA[i % HK_WARNA.length];
     const lewat = hkSisaHari(c.selesai) < 0;
@@ -11426,6 +11535,39 @@ async function hkInternalList(){
       + '<div class="hk-aksi">' + (c.status === 'menunggu' ? '<button type="button" onclick="hkReview(\'' + c.id + '\')">Review & putuskan</button>' : '<button type="button" onclick="hkDetail(\'' + c.id + '\',\'internal\')">' + (c.status === 'tayang' && lewat ? 'Tetapkan pemenang' : 'Lihat race') + '</button>') + '</div></div>';
   }).join('');
   el.innerHTML = html;
+}
+async function hkInternalPilihBrand(){
+  const el = document.getElementById('hki-isi');
+  el.innerHTML = '<div class="card-sub">Memuat brand...</div>';
+  const { data, error } = await db.from('brands').select('id, nama_brand').eq('is_frozen', false).order('nama_brand');
+  if(error){ el.innerHTML = '<div class="card-sub" style="color:var(--red)">Gagal memuat brand.</div>'; return; }
+  window._hkBrandPilihan = data || [];
+  el.innerHTML = '<button type="button" class="rek-back" onclick="hkInternalList()">‹ Semua event</button>'
+    + '<div class="hkf2-jdl">Event untuk brand apa?</div><div class="hkf2-sub">Pilih brand, lalu isi produk, tanggal, harga event, ketentuan, dan hadiahnya.</div>'
+    + '<input class="hkf2-cari" placeholder="Cari brand" oninput="hkInternalCariBrand(this.value)"><div id="hki-brand-list"></div>';
+  hkInternalCariBrand('');
+}
+function hkInternalCariBrand(q){
+  q = String(q || '').toLowerCase();
+  const list = (window._hkBrandPilihan || []).filter(function(b){ return !q || b.nama_brand.toLowerCase().indexOf(q) >= 0; }).slice(0, 40);
+  document.getElementById('hki-brand-list').innerHTML = list.length ? list.map(function(b){
+    return '<button type="button" class="hk-pr" style="width:100%;border:1.5px solid var(--border);cursor:pointer;font:inherit;text-align:left" onclick="hkInternalPilih(\'' + escHtml(b.id) + '\')"><span class="hk-pr-tx"><b>' + escHtml(b.nama_brand) + '</b></span><span aria-hidden="true">›</span></button>';
+  }).join('') : '<div class="card-sub">Brand tidak ditemukan.</div>';
+}
+function hkInternalPilih(id){
+  const b = (window._hkBrandPilihan || []).find(function(x){ return x.id === id; }); if(!b) return;
+  hkBrandForm(null, { internal: true, brandId: b.id, namaBrand: b.nama_brand });
+}
+async function hkAturPoin(el, id){
+  el.disabled = true;
+  const { error } = await db.rpc('internal_hk_atur_poin', { p_id: id, p_kali: el.checked ? 2 : 1 });
+  el.disabled = false;
+  if(error){ el.checked = !el.checked; alert(hkPesanError(error)); return; }
+  showToast(el.checked ? 'Poin dobel aktif untuk event ini' : 'Poin dobel dimatikan');
+  const c = (window._hkInternalCache || []).find(function(x){ return x.id === id; }); if(c) c.poin_kali = el.checked ? 2 : 1;
+}
+function hkPoinToggle(c){
+  return '<label class="hkf2-cek" style="margin-top:10px"><input type="checkbox"' + (c.poin_kali === 2 ? ' checked' : '') + ' onchange="hkAturPoin(this,\'' + c.id + '\')"> Poin dobel untuk peserta</label>';
 }
 async function hkSimpanSetting(btn){
   btn.disabled = true;
@@ -11442,7 +11584,9 @@ async function hkReview(id){
   el.innerHTML = '<button type="button" class="rek-back" onclick="hkInternalList()">‹ Kembali</button>'
     + '<div class="hk-kartu" style="background:#FAC775;color:#412402"><div class="hk-atas"><span class="hk-chip" style="background:#FAEEDA">' + escHtml(c.brand) + '</span>' + hkChipStatus(c.status) + '</div>'
     + '<div class="hk-nm">' + escHtml(c.nama) + '</div><div class="hk-sub">' + hkTgl(c.mulai) + ' – ' + hkTgl(c.selesai) + (c.payday ? ' · Payday' : '') + ' · ' + HK_JALUR[c.jalur] + ' · ' + (c.mode === 'gabungan' ? 'gabungan' : 'per creator') + (c.tier_min ? ' · ' + c.tier_min + '+' : '') + '</div>'
-    + '<div class="hk-tangga" style="margin-top:8px">' + hkTangga(c.level) + '</div>' + (c.benefit.length ? '<div class="hk-sub" style="margin-top:6px">Benefit: ' + c.benefit.map(escHtml).join(', ') + '</div>' : '') + '</div>'
+    + '<div class="hk-tangga" style="margin-top:8px">' + hkTangga(c.level) + '</div>' + (c.benefit.length ? '<div class="hk-sub" style="margin-top:6px">Benefit: ' + c.benefit.map(escHtml).join(', ') + '</div>' : '')
+    + (c.ketentuan ? '<div class="hk-catatan" style="white-space:pre-line">Ketentuan: ' + escHtml(c.ketentuan) + '</div>' : '') + '</div>'
+    + hkPoinToggle(c)
     + '<div class="hk-judul">ID produk TikTok <span>wajib, untuk menghitung penjualan</span></div>'
     + c.produk.map(function(p){ return '<div class="hk-pid">' + hkProdukBaris(p, '#412402') + '<input class="hk-pid-in" data-id="' + escHtml(p.id) + '" placeholder="Contoh: 1729427766722726591" value="' + escHtml(peta[p.id] || p.pid || '') + '">'
       + (peta[p.id] ? '<div class="card-sub" style="margin-top:2px">Terisi otomatis dari data TAP. Cek sekali lagi.</div>' : '<div class="card-sub" style="margin-top:2px">Salin dari halaman produk di TikTok Shop / TAP (kolom Product ID).</div>') + '</div>'; }).join('')
@@ -11515,7 +11659,7 @@ async function hkCreatorBeranda(){
     const next = (c.level || []).find(function(l){ return l.target > gmv; });
     const pct = next ? Math.min(100, Math.round(gmv / next.target * 100)) : 100;
     return '<button type="button" class="hk-gk' + (i === 0 ? ' besar' : '') + '" style="background:' + w[0] + ';color:' + w[1] + '" onclick="hkDetail(\'' + c.id + '\',\'creator\')">'
-      + '<span class="hk-chip" style="background:' + w[2] + ';color:' + w[1] + '">' + (c.payday ? 'Payday' : 'Sisa ' + hkSisaHari(c.selesai) + ' hari') + '</span>'
+      + '<span class="hk-chip" style="background:' + w[2] + ';color:' + w[1] + '">' + (hkSisaHari(c.mulai) > 1 ? 'Mulai ' + (hkSisaHari(c.mulai) - 1) + ' hari lagi' : (c.payday ? 'Payday' : 'Sisa ' + hkSisaHari(c.selesai) + ' hari')) + (c.poin_kali === 2 ? ' · Poin x2' : '') + '</span>'
       + '<b class="hk-gk-nm">' + escHtml(c.brand) + ' · ' + escHtml(c.nama) + '</b><span class="hk-gk-sub">' + c.produk.length + ' produk · ' + HK_JALUR[c.jalur] + '</span>'
       + (c.saya_ikut ? '<b class="hk-gk-rp">' + hkRp(gmv) + '</b><span class="hk-bar"><span style="width:' + pct + '%;background:' + w[1] + '"></span></span><span class="hk-gk-sub">' + (next ? hkRp(gmv) + ' dari target ' + hkRp(next.target) + '<br>🎁 Hadiah: ' + hkHadiah(next.hadiah) : '🎁 Semua target tembus!') + '</span>'
         : '<span class="hk-gk-ikut" style="background:' + w[1] + '">Ikut sekarang</span>')
@@ -12636,182 +12780,6 @@ async function loadHeroBanners(){
       resetTimer();
     });
   });
-}
-
-/* ================= CATCH UP MEETING SYSTEM ================= */
-
-async function checkCatchupPopup(role){
-  try {
-    let auth;
-    if(role === 'brand') auth = 'Bearer ' + (await db.auth.getSession()).data.session.access_token;
-    else auth = await getInternalAuthHeader();
-
-    const action = role === 'brand' ? 'get_brand_popup' : 'get_internal_popup';
-    const res = await fetch(SUPABASE_URL + '/functions/v1/catchup-meeting', {
-      method:'POST', headers:{'Content-Type':'application/json','Authorization':auth}, body: JSON.stringify({action})
-    });
-    const j = await res.json();
-    if(!j.valid) return;
-
-    if(role === 'brand' && j.popup){
-      showCatchupPopup(role, j.popup);
-    } else if(role === 'internal' && j.popups && j.popups.length > 0){
-      showCatchupPopup(role, j.popups[0]);
-    }
-  } catch(e){ /* diem-diem gagal, jangan ganggu user */ }
-}
-
-function showCatchupPopup(role, data){
-  const bg = document.getElementById('catchup-popup-bg');
-  const box = document.getElementById('catchup-popup-box');
-  const brandName = data.brands ? data.brands.nama_brand : '';
-
-  if(data.status === 'proposed' && data.proposed_by && data.proposed_by !== role){
-    const label = role === 'brand'
-      ? 'Tim kami mengajukan meeting tanggal ' + data.proposed_date + ' jam ' + data.proposed_time + '. Yuk konfirmasi kehadiran kamu.'
-      : brandName + ' mengajukan meeting tanggal ' + data.proposed_date + ' jam ' + data.proposed_time + '. Terima & generate link Meet.';
-    box.innerHTML = '<div class="cp-emoji">🤝</div>'
-      + '<div class="cp-title">' + data.event_label + '</div>'
-      + '<div class="cp-body">' + label + '</div>'
-      + (role === 'internal' ? '<div class="field-row"><input id="cp-meet-link" placeholder="Link Google Meet (contoh: meet.new)"></div>' : '')
-      + '<div class="cp-btns">'
-      + '<button class="btn btn-primary" onclick="acceptCatchup(\'' + role + '\',\'' + data.id + '\')">' + (role === 'internal' ? 'Terima & Generate Link' : 'Terima') + '</button>'
-      + '</div>';
-  } else {
-    const who = role === 'brand' ? 'tim kami' : brandName;
-    box.innerHTML = '<div class="cp-emoji">📅</div>'
-      + '<div class="cp-title">' + data.event_label + '</div>'
-      + '<div class="cp-body">Sudah mendekati ' + data.event_label + ' — yuk catch up dan discuss dengan ' + who + '</div>'
-      + '<div class="cp-btns">'
-      + '<button class="btn btn-primary" onclick="startCatchupSchedule(\'' + role + '\',\'' + data.id + '\')">Catch Up Now</button>'
-      + '<button class="btn btn-outline" onclick="respondCatchup(\'' + role + '\',\'' + data.id + '\',\'maybe_later\')">Maybe Later</button>'
-      + '</div>';
-  }
-
-  bg.classList.add('open');
-}
-
-function startCatchupSchedule(role, id){
-  const box = document.getElementById('catchup-popup-box');
-  const today = new Date().toISOString().slice(0,10);
-  box.innerHTML = '<div class="cp-emoji">🗓️</div>'
-    + '<div class="cp-title">Pilih Tanggal & Jam</div>'
-    + '<div class="field-row"><input type="date" id="cp-date" min="' + today + '"></div>'
-    + '<div class="field-row"><input type="time" id="cp-time"></div>'
-    + '<div class="cp-btns">'
-    + '<button class="btn btn-primary" onclick="submitCatchupSchedule(\'' + role + '\',\'' + id + '\')">Kirim Ajuan</button>'
-    + '</div>';
-}
-
-async function submitCatchupSchedule(role, id){
-  const date = document.getElementById('cp-date').value;
-  const time = document.getElementById('cp-time').value;
-  if(!date || !time){ alert('Isi tanggal dan jam dulu.'); return; }
-  await respondCatchup(role, id, 'propose', date, time);
-  closeCatchupPopup();
-  alert('Ajuan terkirim, tunggu konfirmasi ya.');
-}
-
-async function respondCatchup(role, id, choice, date, time){
-  let auth;
-  if(role === 'brand') auth = 'Bearer ' + (await db.auth.getSession()).data.session.access_token;
-  else auth = await getInternalAuthHeader();
-  const action = role === 'brand' ? 'brand_respond' : 'internal_respond';
-  await fetch(SUPABASE_URL + '/functions/v1/catchup-meeting', {
-    method:'POST', headers:{'Content-Type':'application/json','Authorization':auth},
-    body: JSON.stringify({ action, id, choice, date, time })
-  });
-  if(choice === 'maybe_later') closeCatchupPopup();
-}
-
-async function acceptCatchup(role, id){
-  if(role === 'internal'){
-    const link = document.getElementById('cp-meet-link').value.trim();
-    if(!link){ alert('Isi link Google Meet dulu.'); return; }
-    const auth = await getInternalAuthHeader();
-    const res = await fetch(SUPABASE_URL + '/functions/v1/catchup-meeting', {
-      method:'POST', headers:{'Content-Type':'application/json','Authorization':auth},
-      body: JSON.stringify({ action:'internal_accept_generate', id, meetLink: link })
-    });
-    const j = await res.json();
-    if(!j.valid){ alert(j.error || 'Gagal konfirmasi.'); return; }
-  }
-  closeCatchupPopup();
-  alert('Meeting terkonfirmasi! Cek menu Catch Up Meeting.');
-}
-
-function closeCatchupPopup(){
-  document.getElementById('catchup-popup-bg').classList.remove('open');
-}
-
-async function loadCatchupMeetings(role){
-  const listEl = document.getElementById('catchup-list-' + role);
-  let auth;
-  if(role === 'brand') auth = 'Bearer ' + (await db.auth.getSession()).data.session.access_token;
-  else auth = await getInternalAuthHeader();
-
-  const res = await fetch(SUPABASE_URL + '/functions/v1/catchup-meeting', {
-    method:'POST', headers:{'Content-Type':'application/json','Authorization':auth}, body: JSON.stringify({action:'list_catchup_meetings'})
-  });
-  const j = await res.json();
-  if(!j.valid){
-    listEl.innerHTML = '<div class="card-sub" style="color:var(--red)">Gagal memuat data.</div>';
-  } else if(!j.meetings || j.meetings.length === 0){
-    listEl.innerHTML = '<div class="card-sub">Belum ada meeting terjadwal.</div>';
-  } else {
-    listEl.innerHTML = j.meetings.map(function(m){
-      const brandName = m.brands ? m.brands.nama_brand : '-';
-      return '<div class="card"><b>' + m.event_label + '</b>' + (role==='internal' ? ' — ' + brandName : '')
-        + '<div class="card-sub">' + m.proposed_date + ' jam ' + m.proposed_time + '</div>'
-        + '<a href="' + m.meet_link + '" target="_blank" class="btn btn-primary btn-sm" style="text-decoration:none;display:inline-block;margin-top:6px">🎥 Join Meeting</a></div>';
-    }).join('');
-  }
-
-  if(role === 'internal'){
-    const pendingEl = document.getElementById('catchup-pending-internal');
-    const auth2 = await getInternalAuthHeader();
-    const res2 = await fetch(SUPABASE_URL + '/functions/v1/catchup-meeting', {
-      method:'POST', headers:{'Content-Type':'application/json','Authorization':auth2}, body: JSON.stringify({action:'get_internal_popup'})
-    });
-    const j2 = await res2.json();
-    if(j2.valid && j2.popups && j2.popups.length > 0){
-      pendingEl.innerHTML = j2.popups.map(function(p){
-        const brandName = p.brands ? p.brands.nama_brand : '-';
-        if(p.status === 'proposed' && p.proposed_by === 'brand'){
-          return '<div class="card" style="background:var(--pink-pale)"><b>' + brandName + '</b> mengajukan ' + p.event_label + ' — ' + p.proposed_date + ' jam ' + p.proposed_time
-            + '<div class="field-row" style="margin-top:6px"><input id="cp-inline-link-' + p.id + '" placeholder="Link Google Meet"></div>'
-            + '<button class="btn btn-primary btn-sm" onclick="acceptCatchupInline(\'' + p.id + '\')">Terima & Generate Link</button></div>';
-        }
-        return '<div class="card"><b>' + brandName + '</b> — ' + p.event_label + ' (menunggu respon)</div>';
-      }).join('');
-    } else {
-      pendingEl.innerHTML = '<div class="card-sub">Tidak ada yang perlu direspon saat ini.</div>';
-    }
-  }
-}
-
-async function acceptCatchupInline(id){
-  const link = document.getElementById('cp-inline-link-' + id).value.trim();
-  if(!link){ alert('Isi link Google Meet dulu.'); return; }
-  const auth = await getInternalAuthHeader();
-  const res = await fetch(SUPABASE_URL + '/functions/v1/catchup-meeting', {
-    method:'POST', headers:{'Content-Type':'application/json','Authorization':auth},
-    body: JSON.stringify({ action:'internal_accept_generate', id, meetLink: link })
-  });
-  const j = await res.json();
-  if(!j.valid){ alert(j.error || 'Gagal konfirmasi.'); return; }
-  loadCatchupMeetings('internal');
-}
-
-async function togglePriorityBrand(brandId, setPriority){
-  const auth = await getInternalAuthHeader();
-  const res = await fetch(SUPABASE_URL + '/functions/v1/catchup-meeting', {
-    method:'POST', headers:{'Content-Type':'application/json','Authorization':auth},
-    body: JSON.stringify({ action:'toggle_priority', brandId, setPriority })
-  });
-  const j = await res.json();
-  if(!j.valid){ alert(j.error || 'Gagal update.'); return; }
-  loadBrandTerdaftar();
 }
 
 /* ================= SELF REPORT: "SUDAH PUNYA PRODUK" ================= */

@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kerja TAP · Aura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..600&display=swap">
+<link rel="stylesheet" href="halaman.css?v=2">
+<style>
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none}
+.tabs button[aria-pressed=true],.seg button[aria-pressed=true]{border-color:var(--ember);background:rgba(255,90,31,.14)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg .btn{min-height:34px;padding:0 12px;font-size:13.5px}
+.isi{display:grid;gap:12px}
+/* Hunting satu per layar */
+@keyframes masuk{from{opacity:0;transform:translateX(24px) scale(.98)}to{opacity:1;transform:none}}
+.kartu-h{animation:masuk 300ms cubic-bezier(.23,1,.32,1) both;display:grid;gap:14px;border-radius:24px;padding:20px}
+.orang{display:flex;gap:14px;align-items:center}
+.inisial{width:60px;height:60px;border-radius:50%;background:#3a221a;color:var(--corona);display:grid;place-items:center;font-size:22px;font-weight:600;flex:none}
+.orang b{font-size:19px;font-weight:600;word-break:break-all}
+.dua{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kotak{background:rgba(255,255,255,.05);border-radius:14px;padding:12px}
+.kotak .muted{font-size:12px}
+.kotak b{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.alasan{background:rgba(255,90,31,.12);border-radius:14px;padding:12px;font-size:14px;color:var(--corona)}
+.pembuka{font-size:13.5px;color:#e9dcd2;background:rgba(255,255,255,.035);border-radius:14px;padding:12px;white-space:pre-line}
+.aksi{display:grid;gap:10px}
+.aksi .btn{min-height:50px;border-radius:16px}
+.aksi .dua .btn{min-height:46px;border-radius:14px}
+.btn.tolak{color:var(--bad)}
+.langkah{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.baris-item{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035)}
+.baris-item b{font-weight:500}
+/* Target */
+.tgt{display:grid;gap:10px}
+.tgt .angka b{font-size:22px;font-weight:500}
+/* Pasar */
+.bar.dua-warna{background:rgba(255,255,255,.06)}
+.produk{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:start}
+.produk .no{font-variant-numeric:tabular-nums;color:var(--ash);font-size:13px;padding-top:2px}
+.produk .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+form.catat{display:grid;gap:8px}
+form.catat .dua{gap:8px}
+input[type=text],input[type=search]{width:100%;background:rgba(0,0,0,.35);border:1px solid var(--garis);border-radius:12px;padding:10px 12px}
+a.btn{text-decoration:none;color:inherit}
+@media (prefers-reduced-motion:reduce){.kartu-h{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="baris antara">
+    <div><h1>Kerja TAP</h1><p class="muted kecil" id="sub"></p></div>
+    <div class="seg hidden" id="pilih-jalur"><button class="btn" data-j="komunitas" aria-pressed="true">Komunitas</button><button class="btn" data-j="top_creator" aria-pressed="false">Top Creator</button></div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Bagian"></nav>
+  <div id="pesan" class="pesan"></div>
+  <section id="isi" class="isi"></section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const URL_SB = 'https://ovfwbjeotrhkzjaxpuwq.supabase.co';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92ZndiamVvdHJoa3pqYXhwdXdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4MzkyODAsImV4cCI6MjEwMDQxNTI4MH0.bdnC6isw4c5qynm3xwqCEs8uvuabkKDKWbQel0R602E';
+const sb = supabase.createClient(URL_SB, ANON, { auth: { storageKey: 'aura-auth' } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp = n => { n = Number(n || 0); return n >= 1e9 ? 'Rp' + (n/1e9).toFixed(1).replace('.', ',') + ' M' : n >= 1e6 ? 'Rp' + Math.round(n/1e6) + ' jt' : n >= 1e3 ? 'Rp' + Math.round(n/1e3) + ' rb' : 'Rp' + Math.round(n); };
+const ribu = n => { n = Number(n || 0); return n >= 1e6 ? (n/1e6).toFixed(1).replace('.', ',') + ' jt' : n >= 1e3 ? Math.round(n/1e3) + ' rb' : String(n); };
+const hariIni = () => new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'});
+const tglJkt = t => t ? new Date(t).toLocaleDateString('en-CA', {timeZone:'Asia/Jakarta'}) : '';
+const tglTeks = d => new Date(d + 'T12:00:00+07:00').toLocaleDateString('id-ID', {day:'numeric', month:'short', timeZone:'Asia/Jakarta'});
+const WEB = 'https://girlhoodden.com/sample-request.html';
+
+async function rpc(nama, arg){
+  const { data, error } = await sb.rpc(nama, arg || {});
+  if (error) throw error;
+  return data;
+}
+function galat(e){
+  const m = String(e && (e.message || e) || '');
+  if (/PERLU_PASSKEY|BUKAN_INTERNAL|JWT|session/i.test(m)) return 'Masuk dulu lewat Aura.';
+  return 'Belum bisa dimuat. Coba lagi sebentar.';
+}
+
+// ---------- peran & tab ----------
+const TAB = {hunting:'Hunting', target:'Target', brand:'Catat brand', pasar:'Pasar', event:'Kalender event'};
+const PERAN_TAB = {
+  pimpinan:['hunting','target','brand','pasar','event'], komunitas:['hunting','target','pasar','event'], top_creator:['hunting','target','pasar','event'],
+  ae:['brand','event','target','pasar']
+};
+let peran = 'lain', tabAktif = null, jalurHunt = 'komunitas', targetData = null;
+
+function pasangTab(){
+  const daftar = PERAN_TAB[peran] || ['target'];
+  const awal = new URLSearchParams(location.search).get('tab');
+  tabAktif = daftar.includes(awal) ? awal : daftar[0];
+  $('tabs').innerHTML = daftar.map(k => `<button class="btn" data-t="${k}" aria-pressed="${k === tabAktif}">${TAB[k]}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { tabAktif = b.dataset.t; $('tabs').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); tampil(); });
+  if (peran === 'pimpinan'){
+    $('pilih-jalur').querySelectorAll('button').forEach(b => b.onclick = () => { jalurHunt = b.dataset.j; $('pilih-jalur').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); huntData = null; tampil(); });
+  } else if (peran === 'top_creator') jalurHunt = 'top_creator';
+}
+function tampil(){
+  $('pesan').textContent = '';
+  $('pilih-jalur').classList.toggle('hidden', !(peran === 'pimpinan' && tabAktif === 'hunting'));
+  ({hunting:muatHunting, target:muatTarget, brand:muatBrand, pasar:muatPasar, event:muatEvent})[tabAktif]();
+}
+
+// ---------- HUNTING (satu creator per layar) ----------
+let huntData = null, antrian = [], huntLihat = 'antrian';
+const KUOTA = {komunitas:25, top_creator:15};
+function pembuka(c){
+  return `Halo kak ${c.nickname || '@' + c.username}, aku dari Girlhood Den, komunitas creator beauty di TikTok.\nAku lihat kakak aktif jualan beauty dan hasilnya bagus. Di Girlhood Den kakak bisa minta sampel gratis lewat website, ambil link produk, dan dapat poin dari setiap penjualan.\nBoleh aku kirim link daftarnya?`;
+}
+function diKita(c){
+  if (c.gmv_saturnine > 0) return ['Sudah jualan lewat kita', 'ok'];
+  if (c.sampel > 0) return ['Sudah minta sampel', 'ok'];
+  if (c.daftar_website) return ['Sudah daftar website', 'warn'];
+  return ['Belum daftar', ''];
+}
+async function muatHunting(){
+  $('isi').innerHTML = '<div class="panel muted">Memuat daftar…</div>';
+  try {
+    if (!huntData || huntData.jalur !== jalurHunt) huntData = await rpc('hunting_daftar', {p_jalur: jalurHunt});
+  } catch (e) { $('isi').innerHTML = ''; $('pesan').textContent = galat(e); return; }
+  antrian = (huntData.data || []).filter(c => c.status === 'baru');
+  gambarHunting();
+}
+function gambarHunting(){
+  const semua = huntData.data || [];
+  const hari = hariIni();
+  const sudahHariIni = semua.filter(c => c.status !== 'baru' && tglJkt(c.dihubungi_at) === hari).length;
+  const kuota = KUOTA[huntData.jalur] || 25;
+  const dihubungi = semua.filter(c => c.status === 'dihubungi');
+  const seg = `<div class="seg"><button class="btn" data-v="antrian" aria-pressed="${huntLihat === 'antrian'}">Antrian (${antrian.length})</button><button class="btn" data-v="sudah" aria-pressed="${huntLihat === 'sudah'}">Sudah dihubungi (${dihubungi.length})</button></div>`;
+  const progres = `<div class="panel"><div class="baris antara"><span class="muted kecil">Hari ini</span><span class="angka kecil">${sudahHariIni} dari ${kuota}</span></div><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100, sudahHariIni / kuota * 100)}%"></i></div></div>`;
+  let isi = '';
+  if (huntLihat === 'antrian'){
+    const c = antrian[0];
+    isi = !c ? `<div class="panel"><p>Antrian kosong.</p><p class="muted kecil">Daftar baru ditarik otomatis tiap pagi jam 06.20 dari creator yang menjual brand dengan celah terbesar di kita.</p></div>`
+      : (() => { const [lbl, cls] = diKita(c); return `<article class="panel kartu-h" key="${c.id}">
+        <div class="orang"><div class="inisial" aria-hidden="true">${esc((c.nickname || c.username || '?')[0].toUpperCase())}</div>
+          <div><b>@${esc(c.username)}</b><div class="muted kecil">${esc(c.nickname || '')}${c.followers ? ' · ' + ribu(c.followers) + ' followers' : ''}</div></div></div>
+        <div class="dua"><div class="kotak"><span class="muted">GMV 30 hari (semua)</span><b>${rp(c.gmv30)}</b></div>
+          <div class="kotak"><span class="muted">Di Girlhood Den</span><b style="font-size:15px;margin-top:4px"><span class="chip ${cls}">${lbl}</span></b></div></div>
+        <div class="alasan">Kenapa dia: ${esc(c.alasan || '-')}</div>
+        <div><div class="baris antara"><span class="muted kecil">Contoh pesan pembuka</span><button class="btn" id="salin" type="button" style="min-height:32px;font-size:13px">Salin</button></div>
+          <div class="pembuka" id="teks-pembuka" style="margin-top:6px">${esc(pembuka(c))}</div></div>
+        <div class="aksi">
+          <a class="btn" href="https://www.tiktok.com/@${encodeURIComponent(c.username)}" target="_blank" rel="noopener">Buka profil TikTok</a>
+          <button class="btn utama" id="h-hubungi" type="button">Sudah dihubungi, lanjut</button>
+          <div class="dua"><button class="btn" id="h-lewati" type="button">Lewati dulu</button><button class="btn tolak" id="h-tolak" type="button">Menolak</button></div>
+        </div></article>`; })();
+  } else {
+    isi = dihubungi.length ? dihubungi.sort((a, b) => String(b.dihubungi_at).localeCompare(String(a.dihubungi_at))).map(c => `<div class="baris-item">
+        <div class="baris antara"><b>@${esc(c.username)}</b><span class="muted kecil">${c.dihubungi_at ? tglTeks(tglJkt(c.dihubungi_at)) : ''}</span></div>
+        <div class="langkah"><span class="chip ${c.daftar_website ? 'ok' : ''}">${c.daftar_website ? '✓' : '·'} Daftar website</span><span class="chip ${c.sampel > 0 ? 'ok' : ''}">${c.sampel > 0 ? '✓' : '·'} Minta sampel</span><span class="chip ${c.gmv_saturnine > 0 ? 'ok' : ''}">${c.gmv_saturnine > 0 ? '✓ Jualan ' + rp(c.gmv_saturnine) : '· Jualan lewat kita'}</span></div>
+      </div>`).join('') : '<div class="panel muted">Belum ada yang dihubungi.</div>';
+    isi = `<p class="muted kecil">Dicek otomatis: daftar website, sampel, dan penjualan lewat link Saturnine.</p>` + isi;
+  }
+  $('sub').textContent = huntData.jalur === 'top_creator' ? 'Top Creator · GMV 100 jt–10 M' : 'Komunitas · GMV 1–100 jt';
+  $('isi').innerHTML = seg + (huntLihat === 'antrian' ? progres : '') + isi;
+  $('isi').querySelectorAll('.seg button').forEach(b => b.onclick = () => { huntLihat = b.dataset.v; gambarHunting(); });
+  const c = antrian[0];
+  if (huntLihat === 'antrian' && c){
+    $('salin').onclick = async () => { try { await navigator.clipboard.writeText(pembuka(c)); $('salin').textContent = 'Tersalin'; } catch { $('pesan').textContent = 'Tidak bisa menyalin otomatis. Tekan lama teksnya untuk salin.'; } };
+    $('h-lewati').onclick = () => { antrian.push(antrian.shift()); gambarHunting(); };
+    const tandai = async (status, btn) => {
+      btn.disabled = true;
+      try { await rpc('hunting_tandai', {p_id: c.id, p_status: status}); Object.assign(c, {status, dihubungi_at: new Date().toISOString()}); antrian.shift(); gambarHunting(); }
+      catch (e) { btn.disabled = false; $('pesan').textContent = 'Gagal menyimpan. Coba lagi.'; }
+    };
+    $('h-hubungi').onclick = e => tandai('dihubungi', e.currentTarget);
+    $('h-tolak').onclick = e => tandai('tolak', e.currentTarget);
+  }
+}
+
+// ---------- TARGET ----------
+const JALUR = {tim:'Tim TAP', top_creator:'Top Creator', komunitas:'Komunitas', ae:'BD', mcn:'MCN'};
+const METRIK = {
+  gmv:['GMV bulan ini', true], brand_dihubungi_hari:['Brand dihubungi hari ini', false, true], brand_join:['Brand baru join bulan ini', false],
+  endorse:['Paket endorsement bulan ini', true], creator_baru:['Creator baru: daftar, minta sampel, posting', false],
+  creator_top_baru:['Top creator baru jualan lewat Saturnine', false], kandidat_minggu:['Kandidat host minggu ini', false, true]
+};
+async function muatTarget(){
+  $('isi').innerHTML = '<div class="panel muted">Memuat target…</div>';
+  try { targetData = await rpc('aura_target_progres'); } catch (e) { $('isi').innerHTML = ''; $('pesan').textContent = galat(e); return; }
+  const t = targetData, bulanIni = hariIni().slice(0, 7) + '-01';
+  const pace = t.hari / t.hari_bulan;
+  const urut = ['tim', 'top_creator', 'komunitas', 'ae', 'mcn'];
+  const boleh = j => peran === 'pimpinan' || j === 'tim' || j === peran;
+  const grup = urut.filter(boleh).map(j => {
+    const rows = (t.data || []).filter(d => d.jalur === j);
+    if (!rows.length) return '';
+    return `<section class="panel tgt"><h2>${JALUR[j]}</h2>` + rows.map(d => {
+      const [label, uang, harian] = METRIK[d.metrik] || [d.metrik, false];
+      const pct = Number(d.persen || 0), aman = harian ? pct >= 100 : pct >= pace * 100;
+      return `<div><div class="baris antara"><span class="muted kecil">${esc(label)}</span><span class="chip ${aman ? 'ok' : 'warn'}">${harian ? (aman ? 'Tercapai' : 'Belum') : (aman ? 'Sesuai jalur' : 'Di bawah jalur')}</span></div>
+        <div class="baris angka"><b>${uang ? rp(d.aktual) : d.aktual}</b><span class="muted">dari ${uang ? rp(d.target) : d.target} · ${pct}%</span></div>
+        <div class="bar"><i style="width:${Math.min(100, pct)}%"></i></div></div>`;
+    }).join('') + `</section>`;
+  }).join('');
+  const catatan = t.bulan > bulanIni ? `<p class="muted kecil">Target standar 2027 (berlaku mulai ${tglTeks(t.bulan)}). Angka sekarang dibandingkan dengan target itu sebagai latihan.</p>` : '';
+  $('sub').textContent = `Hari ke-${t.hari} dari ${t.hari_bulan}`;
+  $('isi').innerHTML = catatan + (grup || '<div class="panel muted">Belum ada target untuk peranmu.</div>');
+}
+
+// ---------- CATAT BRAND (BD) ----------
+const ST_BD = {dihubungi:['Dihubungi',''], tertarik:['Tertarik','warn'], join:['Join','ok'], tolak:['Menolak','bad']};
+async function muatBrand(){
+  $('isi').innerHTML = '<div class="panel muted">Memuat…</div>';
+  let daftar;
+  try { daftar = await rpc('bd_daftar') || []; } catch (e) { $('isi').innerHTML = ''; $('pesan').textContent = galat(e); return; }
+  const hari = hariIni(), hariIniN = daftar.filter(d => d.tanggal === hari).length;
+  $('sub').textContent = `Hari ini ${hariIniN} dari 30 brand dihubungi · minimal 1 join`;
+  $('isi').innerHTML = `<form class="panel catat" id="f-bd">
+      <h2>Catat brand yang dihubungi</h2>
+      <input type="text" name="nama" placeholder="Nama brand" maxlength="120" required aria-label="Nama brand">
+      <div class="dua"><input type="text" name="kontak" placeholder="Kontak (WA, email, IG)" maxlength="200" aria-label="Kontak">
+        <select name="status" aria-label="Status">${Object.keys(ST_BD).map(k => `<option value="${k}">${ST_BD[k][0]}</option>`).join('')}</select></div>
+      <input type="text" name="catatan" placeholder="Catatan singkat (opsional)" maxlength="500" aria-label="Catatan">
+      <div class="baris"><button class="btn utama" type="submit">Simpan</button><span class="pesan" id="bd-pesan"></span></div>
+    </form>` + (daftar.length ? daftar.slice(0, 120).map(d => `<div class="baris-item">
+      <div class="baris antara"><b>${esc(d.nama_brand)}</b><span class="chip ${ST_BD[d.status][1]}">${ST_BD[d.status][0]}</span></div>
+      <span class="muted kecil">${tglTeks(d.tanggal)}${d.oleh ? ' · ' + esc(d.oleh) : ''}${d.kontak ? ' · ' + esc(d.kontak) : ''}${d.terdaftar_website ? ' · sudah ada di website' : ''}</span>
+      ${d.catatan ? `<span class="kecil">${esc(d.catatan)}</span>` : ''}
+      <div class="seg" style="margin-top:4px">${['tertarik','join','tolak'].filter(s => s !== d.status).map(s => `<button class="btn" type="button" data-id="${d.id}" data-s="${s}">${ST_BD[s][0]}</button>`).join('')}</div>
+    </div>`).join('') : '<div class="panel muted">Belum ada catatan.</div>');
+  $('f-bd').onsubmit = async ev => {
+    ev.preventDefault();
+    const f = ev.target, btn = f.querySelector('button[type=submit]');
+    if (!f.nama.value.trim()){ $('bd-pesan').textContent = 'Isi nama brand dulu.'; return; }
+    btn.disabled = true; $('bd-pesan').textContent = 'Menyimpan…';
+    try { await rpc('bd_catat', {p_nama: f.nama.value.trim(), p_kontak: f.kontak.value.trim() || null, p_status: f.status.value, p_catatan: f.catatan.value.trim() || null}); muatBrand(); }
+    catch (e) { btn.disabled = false; $('bd-pesan').textContent = 'Gagal menyimpan. Coba lagi.'; }
+  };
+  $('isi').querySelectorAll('button[data-id]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await rpc('bd_catat', {p_nama: null, p_status: b.dataset.s, p_id: Number(b.dataset.id)}); muatBrand(); }
+    catch (e) { b.disabled = false; $('pesan').textContent = 'Gagal mengubah status.'; }
+  });
+}
+
+// ---------- PASAR ----------
+const ST_P = {belum:['Belum gabung',''], gabung:['Gabung, belum laku','warn'], laku:['Laku di kita','ok'], putus:['Dibekukan di website','bad']};
+let pasarData = null, filterP = 'belum', katP = '';
+async function muatPasar(){
+  $('isi').innerHTML = '<div class="panel muted">Memuat data pasar…</div>';
+  try { if (!pasarData) { const [pvk, pal] = await Promise.all([rpc('pasar_vs_kita', {p_batas: 12}), rpc('palette_pasar')]); pasarData = {pvk: pvk || [], pal: pal || []}; } }
+  catch (e) { $('isi').innerHTML = ''; $('pesan').textContent = galat(e); return; }
+  gambarPasar();
+}
+function gambarPasar(){
+  const {pvk, pal} = pasarData;
+  const kategori = [...new Set(pal.map(p => p.kategori).filter(Boolean))];
+  const hitung = s => pal.filter(p => p.status === s && (!katP || p.kategori === katP)).length;
+  const list = pal.filter(p => p.status === filterP && (!katP || p.kategori === katP)).slice(0, 40);
+  $('sub').textContent = 'Data Kalodata 30 hari, diperbarui otomatis';
+  $('isi').innerHTML = `<section class="panel isi"><div><h2>Pasar vs kita</h2><p class="muted kecil">Brand terlaris di pasar dan berapa yang terjual lewat kita. Bar oranye = porsi kita.</p></div>`
+    + pvk.map(r => `<div><div class="baris antara"><b style="font-weight:500">${esc(r.nama)}</b><span class="angka kecil">${rp(r.gmv_kita)} <span class="muted">dari ${rp(r.gmv_pasar)}</span></span></div>
+        <div class="bar dua-warna" style="margin-top:6px"><i style="width:${Math.max(r.gmv_kita > 0 ? 1.5 : 0, Math.min(100, Number(r.porsi || 0)))}%"></i></div>
+        <span class="muted kecil">${Number(r.porsi || 0).toLocaleString('id-ID')}% porsi kita · celah ${rp(r.celah)}</span></div>`).join('')
+    + `</section><section class="panel isi"><div><h2>Produk top di pasar</h2><p class="muted kecil">Yang belum gabung = bahan BD. Yang gabung tapi belum laku = bahan KOL.</p></div>
+      <div class="seg">${Object.keys(ST_P).map(s => `<button class="btn" data-s="${s}" aria-pressed="${filterP === s}">${ST_P[s][0]} (${hitung(s)})</button>`).join('')}</div>
+      <select id="kat" aria-label="Kategori"><option value="">Semua kategori</option>${kategori.map(k => `<option ${k === katP ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`
+    + (list.length ? list.map(p => `<div class="produk"><span class="no">#${p.peringkat}</span><div>
+        <div class="nm">${esc(p.nama)}</div>
+        <div class="muted kecil">${esc(p.seller_name || '')}${p.sub_kategori ? ' · ' + esc(p.sub_kategori) : ''}</div>
+        <div class="langkah"><span class="chip">${rp(p.revenue)}</span>${p.growth != null ? `<span class="chip ${p.growth >= 0 ? 'ok' : 'bad'}">${p.growth >= 0 ? 'Naik' : 'Turun'} ${Math.abs(Math.round(p.growth))}%</span>` : ''}${p.komisi ? `<span class="chip">Komisi ${p.komisi}%</span>` : ''}${p.rilis_baru ? '<span class="chip warn">Rilis baru</span>' : ''}${p.gmv_kita30 > 0 ? `<span class="chip ok">Kita ${rp(p.gmv_kita30)}</span>` : ''}</div>
+      </div></div>`).join('') : '<p class="muted">Tidak ada produk di kelompok ini.</p>')
+    + `</section>`;
+  $('isi').querySelectorAll('.seg button[data-s]').forEach(b => b.onclick = () => { filterP = b.dataset.s; gambarPasar(); });
+  $('kat').onchange = e => { katP = e.target.value; gambarPasar(); };
+}
+
+// ---------- KALENDER EVENT ----------
+async function muatEvent(){
+  $('isi').innerHTML = '<div class="panel muted">Memuat event…</div>';
+  let ev;
+  try { ev = await rpc('aura_kalender_event') || []; } catch (e) { $('isi').innerHTML = ''; $('pesan').textContent = galat(e); return; }
+  $('sub').textContent = 'Event dibuat brand atau BD di website. Aura yang mengingatkan langkahnya.';
+  const warna = e => e.status === 'menunggu' ? 'warn' : (e.langkah.startsWith('Selesai') ? 'bad' : e.langkah.startsWith('H-') ? 'warn' : 'ok');
+  $('isi').innerHTML = (ev.length ? ev.map(e => `<article class="panel" style="display:grid;gap:6px">
+      <div class="baris antara"><h2>${esc(e.nama)}</h2>${e.poin_kali > 1 ? '<span class="chip warn">Poin x2</span>' : ''}</div>
+      <span class="muted kecil">${esc(e.brand)} · ${tglTeks(e.mulai)} – ${tglTeks(e.selesai)}${e.sisa_hari > 0 ? ` · mulai ${e.sisa_hari} hari lagi` : ''}</span>
+      <div><span class="chip ${warna(e)}">${esc(e.langkah)}</span></div>
+      <span class="kecil">${e.peserta} peserta · ${e.sampel} sampel${e.sampel_menunggu ? ` (${e.sampel_menunggu} menunggu brand)` : ''}${e.produk_harga_event ? ` · ${e.produk_harga_event} produk harga coret` : ''}</span>
+    </article>`).join('') : '<div class="panel muted">Belum ada event terjadwal.</div>')
+    + `<a class="btn" href="${WEB}?buka=m-i-hk" target="_blank" rel="noopener">Buka Event di website</a>`;
+}
+
+(async () => {
+  try { const t = await rpc('aura_target_progres'); targetData = t; peran = t.jalur_saya || 'lain'; }
+  catch (e) { $('pesan').textContent = galat(e); return; }
+  pasangTab(); tampil();
+})();
+</script>
+</body>
+</html>

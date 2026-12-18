@@ -56,7 +56,7 @@ async function panggil(isi){
 }
 
 function item(x){
-  const n = x.username ? '@' + x.username : (x.brand || x.nama || '');
+  const n = x.username ? '@' + x.username : (x.produk || x.brand || x.nama || '');
   const info = [];
   if (x.nama && x.username) info.push(x.nama);
   if (x.brand && x.nama) info.push(x.brand);
@@ -66,6 +66,12 @@ function item(x){
   if (x.menunggu !== undefined) info.push(`${x.menunggu} request menunggu · terlama ${x.paling_lama_hari} hari${x.pic_nama ? ' · PIC ' + x.pic_nama : ''}`);
   if (x.jumlah !== undefined) info.push(`${x.jumlah} sampel belum ada info kirim`);
   if (x.sudah_tutorial === false) info.push('belum tutorial');
+  if (x.gmv30_jt !== undefined && x.hari_tidak_jualan === undefined) info.push(`GMV 30 hari ${x.gmv30_jt} jt`);
+  if (x.alasan) info.push(x.alasan);
+  if (x.toko) info.push(x.toko);
+  if (x.gmv30_pasar_jt !== undefined) info.push(`pasar ${x.gmv30_pasar_jt} jt/30 hari`);
+  if (x.jenis) info.push(x.jenis);
+  if (x.langkah) info.push(x.langkah);
   return `<li><b>${esc(n)}</b>${info.length ? ' · ' + esc(info.join(' · ')) : ''}</li>`;
 }
 
@@ -87,6 +93,28 @@ function kartuLaporan(l, judul){
     <div class="hasil">${bag('Kegiatan', l.kegiatan)}${bag('Hasil', l.hasil)}${bag('Kendala', l.kendala)}${bag('Rencana besok', l.rencana)}</div></article>`;
 }
 
+// Tombol "Buka" per tugas: langsung ke menu Aura atau website tempat tugas itu dikerjakan.
+const WEB = 'https://girlhoodden.com/sample-request.html';
+function tujuan(judul){
+  const j = String(judul || '');
+  if (/Hunting/.test(j)) return {aura:'tap', tab:'hunting', teks:'Buka Hunting'};
+  if (/30 brand/.test(j)) return {aura:'tap', tab:'brand', teks:'Buka Catat brand'};
+  if (/kalender event|ikut event/i.test(j)) return {aura:'tap', tab:'event', teks:'Buka Kalender event'};
+  if (/produk top/i.test(j)) return {aura:'tap', tab:'pasar', teks:'Buka Pasar'};
+  if (/audisi|kandidat|Bootcamp|rapor akhir|Scout/i.test(j)) return {aura:'kandidat', teks:'Buka Kandidat'};
+  if (/request sampel|info kirim/i.test(j)) return {web:'m-i7', teks:'Buka notifikasi di website'};
+  if (/Tagih posting/i.test(j)) return {web:'m-i7', teks:'Buka notifikasi di website'};
+  return null;
+}
+function bukaTujuan(t){
+  try {
+    if (t.aura){
+      if (t.aura === 'tap') parent.document.getElementById('f-tap').src = 'assets/aura/tap.html?v=202612181700&tab=' + t.tab;
+      parent.bukaMenu(t.aura); return;
+    }
+  } catch (e) { /* di luar Aura: jatuh ke tautan website */ }
+  if (t.web) window.open(WEB + '?buka=' + t.web, '_blank', 'noopener');
+}
 function kartuTugas(t, bisaSetor){
   const [lbl, cls] = STATUS[t.dilapor_at ? t.status : 'baru'];
   const daftar = (t.data || []).length ? `<ul class="daftar">${t.data.map(item).join('')}</ul>` : '';
@@ -101,7 +129,7 @@ function kartuTugas(t, bisaSetor){
     </form>${t.dilapor_at ? `<button class="btn ubah" type="button" style="margin-top:10px">Ubah setoran</button>` : ''}` : '';
   return `<article class="panel"><div class="kepala"><span class="no">${t.urut}</span><div class="isi">
     <div class="baris antara"><h2>${esc(t.judul)}</h2><span class="chip ${cls}">${lbl}</span></div>
-    <p class="muted kecil" style="margin-top:4px">${esc(t.detail)}</p>${daftar}${hasil}${form}</div></div></article>`;
+    <p class="muted kecil" style="margin-top:4px">${esc(t.detail)}</p>${daftar}${tujuan(t.judul) ? `<button class="btn buka" type="button" data-judul="${esc(t.judul)}" style="margin-top:10px">${tujuan(t.judul).teks}</button>` : ''}${hasil}${form}</div></div></article>`;
 }
 
 let data = null;
@@ -127,6 +155,7 @@ async function muat(){
 }
 
 function sambung(){
+  document.querySelectorAll('.buka').forEach(b => b.onclick = () => bukaTujuan(tujuan(b.dataset.judul)));
   document.querySelectorAll('.ubah').forEach(b => b.onclick = () => { b.previousElementSibling.classList.remove('hidden'); b.remove(); });
   document.querySelectorAll('form.setor').forEach(f => f.onsubmit = async ev => {
     ev.preventDefault();
