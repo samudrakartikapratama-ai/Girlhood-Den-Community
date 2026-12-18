@@ -56,7 +56,7 @@ function gambar(){
   $('daftar').innerHTML = daftar.map(v => `
     <button class="item" data-no="${v.no}" ${v.video ? '' : 'disabled'} aria-current="${aktif === v.no}">
       <span class="sampul" style="${v.sampul ? `background-image:url('${esc(v.sampul)}')` : ''}">${v.sampul ? '' : 'Segera'}</span>
-      <span class="isi"><b>${v.no}. ${esc(v.judul)}</b><span class="muted">${esc(v.isi)}</span></span>
+      <span class="isi"><b>${v.ke || v.no}. ${esc(v.judul)}</b><span class="muted">${esc(v.isi)}</span></span>
       <span class="tanda">${!v.video ? '<span class="chip">Segera</span>' : s[v.no] ? '<span class="chip ok">Sudah ditonton</span>' : ''}</span>
     </button>`).join('');
   document.querySelectorAll('.item[data-no]').forEach(b => b.onclick = () => putar(Number(b.dataset.no), true));
@@ -67,14 +67,15 @@ function putar(no, mulai){
   aktif = no;
   const p = $('pemutar'); p.poster = v.sampul || ''; p.src = v.video;
   $('layar').classList.remove('hidden'); $('sekarang').classList.remove('hidden');
-  $('judul').textContent = v.no + '. ' + v.judul; $('isi').textContent = v.isi;
+  $('judul').textContent = (v.ke || v.no) + '. ' + v.judul; $('isi').textContent = v.isi;
   gambar();
   if (mulai) { p.play().catch(() => {}); $('layar').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 
 $('pemutar').addEventListener('ended', () => {
   tandai(aktif); const s = baca();
-  const lanjut = daftar.find(v => v.video && v.no > aktif && !s[v.no]);
+  const iAktif = daftar.findIndex(v => v.no === aktif);
+  const lanjut = daftar.find((v, i) => v.video && i > iAktif && !s[v.no]);
   if (lanjut) putar(lanjut.no, false); else gambar();
 });
 

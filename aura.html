@@ -340,7 +340,7 @@ function bukaMenu(m){
   if (m === 'ip' && !$('f-ip').src) $('f-ip').src = 'assets/aura/ip.html?v=202611261200';
   if (m === 'kandidat' && !$('f-kandidat').src) $('f-kandidat').src = 'assets/aura/kandidat.html?v=202612180840';
   if (m === 'lab' && !$('f-lab').src) $('f-lab').src = 'assets/aura/lab.html?v=202611261200';
-  if (m === 'onboarding' && !$('f-onboarding').src) $('f-onboarding').src = 'assets/aura/onboarding.html?v=202611261200';
+  if (m === 'onboarding' && !$('f-onboarding').src) $('f-onboarding').src = 'assets/aura/onboarding.html?v=202612181000';
   if (m !== 'onboarding' && $('f-onboarding').src) { try { $('f-onboarding').contentWindow.document.getElementById('pemutar').pause(); } catch (e) {} }
   if (window.adeganRedup) adeganRedup(m === 'palette' ? .45 : m === 'beranda' ? 0 : .6);
   try { localStorage.setItem('aura-menu', m); } catch (e) {}
