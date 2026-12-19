@@ -70,3 +70,4 @@ SQL uji per RPC (akses per peran, hasil benar dari data nyata), uji tarik Kaloda
 - **Tugas pagi v3**: BD dapat langkah kalender event; KOL dapat "ajak creator ikut event minggu depan". Tiap tugas punya tombol Buka ke menu Aura/website.
 - **Pengingat di Aura**: banner setor tugas mulai 16.30 dan peringatan saldo Kalodata (< 4 kredit) untuk pimpinan.
 - **Website**: 5 menu internal yang dobel dengan Aura disembunyikan (`data-pindah-aura`): Dashboard, Belum Posting, Hampir Naik Tier, Leaderboard Poin, Hunting Produk (AE). Catch Up Meeting (sudah tidak bisa dibuka) dihapus dari kode. Kelola Banner tetap karena 8 banner aktif masih tampil di beranda.
+- **19 Des 2026:** menu Event di website ditutup dulu (app_config.event_buka = off) sampai semua tim masuk. Harta Karun tetap berjalan seperti sebelumnya.

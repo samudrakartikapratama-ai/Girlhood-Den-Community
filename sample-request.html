@@ -1540,7 +1540,7 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
     <div class="icon-card" onclick="openModal('m-i7'); loadNotifications();"><div class="icon-badge" id="notif-badge" style="display:none">0</div><img class="icon-img-custom" src="https://raw.githubusercontent.com/samudrakartikapratama-ai/Girlhood-Den-Community/main/assets/icons/notifikasi.png" alt="Notifikasi"><div class="icon-label">Notifikasi</div></div>
     <div class="icon-card" onclick="openOwnerGateDb()"><div class="icon-emoji">📇</div><div class="icon-label">Database Creator</div></div>
     <div class="icon-card" onclick="openModal('m-i-live'); iLiveTab('akan');"><div class="icon-emoji">🔴</div><div class="icon-label">Rencana Live</div></div>
-    <div class="icon-card" onclick="bukaHkInternal()"><div class="icon-emoji">🧭</div><div class="icon-label">Event &amp; Harta Karun</div></div>
+    <div class="icon-card" onclick="bukaHkInternal()"><div class="icon-emoji">🧭</div><div class="icon-label">Harta Karun</div></div>
     <div class="icon-card" hidden data-pindah-aura onclick="openModal('m-i-hampir'); loadHampirNaikTier();"><div class="icon-emoji">📈</div><div class="icon-label">Hampir Naik Tier</div></div>
     <div class="icon-card" onclick="openModal('m-i15'); loadSelfReportPending();"><div class="icon-emoji">📸</div><div class="icon-label">Self Report</div><span class="notif-dot" id="sr-menu-badge" style="display:none"></span></div>
     <div class="icon-card" hidden data-pindah-aura onclick="openModal('m-i16'); loadLeaderboard();"><div class="icon-emoji">🏆</div><div class="icon-label">Leaderboard Poin</div></div>
@@ -11197,7 +11197,7 @@ function hkKlasemenHtml(rows, opsi){
 
 // ---------- BRAND ----------
 window._hkBrandPilih = [];
-async function bukaHkBrand(){ openModal('m-b-hk'); hkBrandList(); }
+async function bukaHkBrand(){ openModal('m-b-hk'); await hkCekEvent(); hkBrandList(); }
 async function hkBrandList(){
   const el = document.getElementById('hkb-isi');
   el.innerHTML = '<div class="card-sub">Memuat...</div>';
@@ -11262,8 +11262,8 @@ async function hkBrandForm(id, opsi){
 }
 function hkfRender(){
   const f = window._hkf, el = document.getElementById(f.wadah);
-  const judul = ['Pilih produk andalanmu', 'Kapan, harga, dan ketentuan', 'Susun tangga hadiah', 'Cek sebelum kirim'][f.langkah - 1];
-  const sub = ['Maksimal ' + f.maxProduk + ' produk. Penjualan produk ini yang dihitung.', 'Isi jauh hari supaya creator sempat minta sampel dan posting sebelum event.', 'Makin tinggi penjualannya, makin besar hadiahnya.', f.internal ? 'Event ini akan masuk daftar Menunggu. Setujui seperti biasa supaya tayang.' : 'AE kami akan meninjau sebelum tayang.'][f.langkah - 1];
+  const judul = ['Pilih produk andalanmu', window._eventBuka ? 'Kapan, harga, dan ketentuan' : 'Kapan dan lewat apa?', 'Susun tangga hadiah', 'Cek sebelum kirim'][f.langkah - 1];
+  const sub = ['Maksimal ' + f.maxProduk + ' produk. Penjualan produk ini yang dihitung.', window._eventBuka ? 'Isi jauh hari supaya creator sempat minta sampel dan posting sebelum event.' : 'Beri nama, pilih periode, dan cara hitungnya.', 'Makin tinggi penjualannya, makin besar hadiahnya.', f.internal ? 'Event ini akan masuk daftar Menunggu. Setujui seperti biasa supaya tayang.' : 'AE kami akan meninjau sebelum tayang.'][f.langkah - 1];
   let isi = '';
   if(f.langkah === 1) isi = hkfLangkah1();
   if(f.langkah === 2) isi = hkfLangkah2();
@@ -11342,7 +11342,7 @@ function hkfLangkah2(){
     + '<div class="hkf2-k">Dihitung dari penjualan lewat</div>' + seg('jalur', [['video', 'Video'], ['live', 'Live'], ['keduanya', 'Keduanya']])
     + '<div class="hkf2-k">Target dihitung</div>' + seg('mode', [['per_creator', 'Per creator'], ['gabungan', 'Gabungan peserta']])
     + '<div class="hkf2-note">' + (f.mode === 'gabungan' ? 'Gabungan: semua penjualan peserta dijumlah. Kalau target tembus, hadiah untuk peserta dengan penjualan tertinggi sesuai kuota.' : 'Per creator: setiap creator yang tembus target dapat hadiah, sesuai kuota pemenang.') + '</div>'
-    + '<div class="hkf2-k">Harga selama event <span>opsional</span></div>'
+    + (!window._eventBuka ? '' : '<div class="hkf2-k">Harga selama event <span>opsional</span></div>'
     + f.produk.map(function(id){
         const p = f.semuaProduk.find(function(x){ return x.id === id; }); if(!p) return '';
         const h = f.harga[id] || (f.harga[id] = { normal: p.harga || 0, event: 0 });
@@ -11351,7 +11351,7 @@ function hkfLangkah2(){
           + '<label>Harga event<input class="hkf2-in" inputmode="numeric" placeholder="89.000" value="' + hkfRibuan(h.event) + '" oninput="hkfSetHarga(\'' + escHtml(id) + '\',\'event\',this)"></label></div></div>';
       }).join('')
     + '<div class="hkf2-k">Ketentuan untuk creator <span>opsional</span></div>'
-    + '<textarea class="hkf2-in" rows="3" maxlength="800" placeholder="Contoh: posting paling lambat H-1, wajib pakai link Saturnine, live minimal 1 jam" oninput="window._hkf.ketentuan=this.value">' + escHtml(f.ketentuan) + '</textarea>';
+    + '<textarea class="hkf2-in" rows="3" maxlength="800" placeholder="Contoh: posting paling lambat H-1, wajib pakai link Saturnine, live minimal 1 jam" oninput="window._hkf.ketentuan=this.value">' + escHtml(f.ketentuan) + '</textarea>');
 }
 function hkfSetHarga(id, k, el){
   const f = window._hkf, n = hkfAngka(el.value);
@@ -11446,7 +11446,7 @@ async function hkDetail(id, peran){
   const kembali = peran === 'brand' ? 'hkBrandList()' : (peran === 'internal' ? 'hkInternalList()' : 'hkCreatorSemua()');
   const sisa = hkSisaHari(c.selesai);
   let html = '<button type="button" class="rek-back" onclick="' + kembali + '">‹ Kembali</button>'
-    + (peran === 'creator' && c.status === 'tayang' && sisa >= 0 ? evBHtml(c) : '')
+    + (window._eventBuka && peran === 'creator' && c.status === 'tayang' && sisa >= 0 ? evBHtml(c) : '')
     + '<div class="hk-kartu" style="background:#AFA9EC;color:#26215C"><div class="hk-atas"><span class="hk-chip" style="background:#EEEDFE;color:#3C3489">' + escHtml(c.brand) + '</span>' + hkChipStatus(c.status) + '</div>'
     + '<div class="hk-nm">' + escHtml(c.nama) + '</div><div class="hk-sub">' + hkTgl(c.mulai) + ' – ' + hkTgl(c.selesai) + (c.payday ? ' · Payday' : '') + ' · ' + HK_JALUR[c.jalur] + (c.status === 'tayang' && sisa >= 0 ? ' · sisa ' + sisa + ' hari' : '') + '</div>'
     + '<div class="hk-statrow"><div><b>' + c.peserta + '</b><span>peserta</span></div><div><b>' + hkRp(c.mode === 'gabungan' ? c.total_gmv_peserta : c.total_gmv) + '</b><span>' + (c.mode === 'gabungan' ? 'GMV gabungan' : 'total GMV') + '</span></div><div><b>' + (c.pemenang || []).length + '</b><span>pemenang</span></div></div></div>'
@@ -11469,9 +11469,15 @@ async function hkDetail(id, peran){
   if(peran === 'internal' && c.status === 'tayang' && sisa < 0) html += '<button type="button" class="hk-btn-utama" onclick="hkTetapkanPemenang(this,\'' + c.id + '\')">🏆 Tetapkan pemenang</button>';
   if(peran === 'creator' && c.status === 'tayang' && !c.saya_ikut && sisa >= 0) html += '<button type="button" class="hk-btn-utama" onclick="hkIkut(this,\'' + c.id + '\')">Ikut tantangan ini</button>';
   el.innerHTML = html;
-  if(peran === 'creator') evBJalankan();
+  if(window._eventBuka && peran === 'creator') evBJalankan();
 }
 
+// Saklar menu Event (app_config.event_buka). Ditutup sampai semua tim masuk (keputusan skp 19 Des 2026);
+// selama tutup, Harta Karun berjalan seperti sebelumnya tanpa harga coret, ketentuan, poin dobel, dan tampilan Event.
+window._eventBuka = false;
+async function hkCekEvent(){
+  try { const { data } = await db.rpc('hk_cfg', { k: 'event_buka' }); window._eventBuka = data === 'on'; } catch(e){ window._eventBuka = false; }
+}
 // ---------- EVENT B (creator): hitung mundur ke tanggal mulai + satu produk utama ----------
 function evBHtml(c){
   const utama = c.produk.find(function(p){ return p.harga_event; }) || c.produk[0];
@@ -11508,7 +11514,7 @@ function evBJalankan(){
 
 // ---------- INTERNAL ----------
 window._hkFilter = 'menunggu';
-async function bukaHkInternal(){ openModal('m-i-hk'); hkInternalList(); }
+async function bukaHkInternal(){ openModal('m-i-hk'); await hkCekEvent(); hkInternalList(); }
 async function hkInternalList(){
   const el = document.getElementById('hki-isi');
   el.innerHTML = '<div class="card-sub">Memuat...</div>';
@@ -11522,7 +11528,7 @@ async function hkInternalList(){
     + '<label class="hkf-cek"><input type="checkbox" id="hks-buka"' + (c2.data === 'on' ? ' checked' : '') + '> Buka menu Harta Karun untuk creator</label>'
     + '<button type="button" class="btn btn-primary btn-sm" onclick="hkSimpanSetting(this)">Simpan pengaturan</button></details>'
     + '<div class="rek-tabs" style="grid-template-columns:repeat(4,1fr)">' + [['menunggu', 'Menunggu'], ['tayang', 'Tayang'], ['selesai', 'Selesai'], ['ditolak', 'Ditolak']].map(function(t){ return '<button type="button" class="' + (window._hkFilter === t[0] ? 'on' : '') + '" onclick="window._hkFilter=\'' + t[0] + '\';hkInternalList()">' + t[1] + ' · ' + hitung(t[0]) + '</button>'; }).join('') + '</div>';
-  html = '<button type="button" class="hk-btn-utama" onclick="hkInternalPilihBrand()">＋ Buat event untuk brand</button>' + html;
+  if(window._eventBuka) html = '<button type="button" class="hk-btn-utama" onclick="hkInternalPilihBrand()">＋ Buat event untuk brand</button>' + html;
   const tampil = list.filter(function(x){ return x.status === window._hkFilter; });
   if(!tampil.length) html += '<div class="rl-kosong">🧭<div>Tidak ada event di sini.</div></div>';
   html += tampil.map(function(c, i){
@@ -11567,6 +11573,7 @@ async function hkAturPoin(el, id){
   const c = (window._hkInternalCache || []).find(function(x){ return x.id === id; }); if(c) c.poin_kali = el.checked ? 2 : 1;
 }
 function hkPoinToggle(c){
+  if(!window._eventBuka) return '';
   return '<label class="hkf2-cek" style="margin-top:10px"><input type="checkbox"' + (c.poin_kali === 2 ? ' checked' : '') + ' onchange="hkAturPoin(this,\'' + c.id + '\')"> Poin dobel untuk peserta</label>';
 }
 async function hkSimpanSetting(btn){
@@ -11620,7 +11627,7 @@ async function bukaHkCreator(){
   const { data } = await db.rpc('hk_cfg', { k: 'hk_creator_buka' });
   if(data !== 'on'){ showToast('Harta Karun segera hadir 🧭'); return; }
   document.getElementById('hkc-tgl').textContent = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jakarta' });
-  openModal('m-c-hk'); hkCreatorBeranda();
+  openModal('m-c-hk'); await hkCekEvent(); hkCreatorBeranda();
 }
 async function hkCreatorAmbil(){
   const { data, error } = await db.rpc('creator_hk_list');
