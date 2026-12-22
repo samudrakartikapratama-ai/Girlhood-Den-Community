@@ -20,6 +20,45 @@
 .kpi .baris b{font-size:22px;font-weight:500}
 .tabs{display:flex;gap:6px}
 .tabs button[aria-pressed=true]{border-color:var(--ember);background:rgba(255,90,31,.14)}
+/* Prioritas Creator */
+.sub{display:flex;gap:6px;margin:4px 0 12px}
+.sub button[aria-pressed=true]{border-color:var(--ember);background:rgba(255,90,31,.14)}
+#lihat-prioritas{display:grid;gap:10px}
+.p-kepala{display:grid;gap:10px}
+.p-kuota{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.p-kuota>div{display:grid;gap:4px;padding:10px;border:1px solid var(--garis2);border-radius:12px}
+.p-kuota b{font-size:20px;font-weight:500}
+.p-angka{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.p-angka>div{display:grid;gap:2px}
+.p-angka b{font-size:18px;font-weight:500;color:var(--ember)}
+.p-angka b.sat{color:var(--corona)}
+.p-tab{flex-wrap:wrap}
+.chip.lay.l1{border-color:var(--ember);color:var(--ember)}
+.chip.lay.l2{border-color:var(--corona);color:var(--corona)}
+.chip.lay.l3{opacity:.8}
+.p-kartu{display:grid;gap:10px}
+.p-baris{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.p-baris:focus-visible{outline:2px solid var(--ember);outline-offset:4px;border-radius:8px}
+.p-nama{font-weight:500;min-width:0;overflow-wrap:anywhere}
+.p-nama .baris{flex-wrap:wrap;gap:6px}
+.p-celah{display:grid;text-align:right;flex:none}
+.p-celah b{font-weight:500;color:var(--ember)}
+.p-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;gap:2px}
+.p-bar .s{background:var(--corona)}.p-bar .l{background:var(--ember);opacity:.75}
+.p-produk{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.p-produk li{display:grid;grid-template-columns:18px 1fr auto;gap:8px;font-size:14px}
+.p-aksi,.p-lompat{display:flex;gap:8px;flex-wrap:wrap}
+.p-lompat .btn{min-width:48px}
+.p-lompat .btn[aria-pressed=true]{border-color:var(--ember);background:rgba(255,90,31,.14)}
+.btn{transition:transform 120ms cubic-bezier(.23,1,.32,1)}
+.btn:active{transform:scale(.97)}
+.p-redup{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity 200ms ease-out;z-index:20}
+.p-redup.buka{opacity:1;pointer-events:auto}
+.p-lembar{position:fixed;left:0;right:0;bottom:0;z-index:21;background:#141110;border-top:1px solid var(--garis2);border-radius:18px 18px 0 0;padding:18px 16px 28px;display:grid;gap:8px;transform:translateY(105%);transition:transform 240ms cubic-bezier(.23,1,.32,1)}
+.p-lembar.buka{transform:none}
+.p-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);opacity:0;background:#1d1917;border:1px solid var(--garis2);padding:10px 14px;border-radius:12px;font-size:14px;transition:opacity 180ms ease-out,transform 180ms ease-out;z-index:30;pointer-events:none}
+.p-toast.tampil{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.p-lembar,.p-redup,.p-toast,.btn{transition:none}}
 </style>
 </head>
 <body>
@@ -31,9 +70,13 @@
       <input type="date" id="tanggal" aria-label="Pilih tanggal" style="width:auto">
     </div>
   </div>
+  <div class="sub hidden" id="pilih-sub"><button class="btn" data-sub="tugas" aria-pressed="true">Tugas</button><button class="btn" data-sub="prioritas" aria-pressed="false">Prioritas creator</button></div>
   <div id="pesan" class="pesan"></div>
+  <div id="bagian-tugas">
   <section id="lihat-saya" class="tugas"></section>
   <section id="lihat-tim" class="tim hidden"></section>
+  </div>
+  <section id="lihat-prioritas" class="hidden"></section>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
@@ -179,6 +222,24 @@ document.querySelectorAll('#pilih-lihat button').forEach(b => b.onclick = () => 
 $('tanggal').value = hariIni(); $('tanggal').max = hariIni();
 $('tanggal').onchange = muat;
 muat();
+
+// Sub-menu Prioritas creator: tampil untuk KOL pemegang creator & pimpinan.
+let prioritasSiap = false;
+document.querySelectorAll('#pilih-sub button').forEach(b => b.onclick = () => {
+  const p = b.dataset.sub === 'prioritas';
+  document.querySelectorAll('#pilih-sub button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  $('bagian-tugas').classList.toggle('hidden', p);
+  $('lihat-prioritas').classList.toggle('hidden', !p);
+  $('tanggal').classList.toggle('hidden', p);
+  $('pilih-lihat').style.visibility = p ? 'hidden' : '';
+  if (p && !prioritasSiap){ prioritasSiap = true; $('lihat-prioritas').innerHTML = '<div class="panel muted">Memuat…</div>'; window.prioritasMuat(); }
+});
+sb.rpc('prioritas_saya').then(({ error }) => {
+  if (error) return;
+  $('pilih-sub').classList.remove('hidden');
+  if (new URLSearchParams(location.search).get('sub') === 'prioritas') document.querySelector('#pilih-sub [data-sub=prioritas]').click();
+});
 </script>
+<script src="prioritas.js?v=1"></script>
 </body>
 </html>
