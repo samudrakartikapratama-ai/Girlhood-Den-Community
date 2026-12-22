@@ -46,7 +46,10 @@
 .p-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;gap:2px}
 .p-bar .s{background:var(--corona)}.p-bar .l{background:var(--ember);opacity:.75}
 .p-produk{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
-.p-produk li{display:grid;grid-template-columns:18px 1fr auto;gap:8px;font-size:14px}
+.p-produk li{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;font-size:14px}
+.p-produk li>span:nth-child(2){min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.p-kartu,#lihat-prioritas{min-width:0}
+.p-aksi a.btn{text-decoration:none}
 .p-aksi,.p-lompat{display:flex;gap:8px;flex-wrap:wrap}
 .p-lompat .btn{min-width:48px}
 .p-lompat .btn[aria-pressed=true]{border-color:var(--ember);background:rgba(255,90,31,.14)}
@@ -79,6 +82,7 @@
   <section id="lihat-prioritas" class="hidden"></section>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="prioritas.js?v=1"></script>
 <script>
 const URL_SB = 'https://ovfwbjeotrhkzjaxpuwq.supabase.co';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92ZndiamVvdHJoa3pqYXhwdXdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4MzkyODAsImV4cCI6MjEwMDQxNTI4MH0.bdnC6isw4c5qynm3xwqCEs8uvuabkKDKWbQel0R602E';
@@ -231,6 +235,7 @@ document.querySelectorAll('#pilih-sub button').forEach(b => b.onclick = () => {
   $('bagian-tugas').classList.toggle('hidden', p);
   $('lihat-prioritas').classList.toggle('hidden', !p);
   $('tanggal').classList.toggle('hidden', p);
+  $('pesan').classList.toggle('hidden', p);
   $('pilih-lihat').style.visibility = p ? 'hidden' : '';
   if (p && !prioritasSiap){ prioritasSiap = true; $('lihat-prioritas').innerHTML = '<div class="panel muted">Memuat…</div>'; window.prioritasMuat(); }
 });
@@ -240,6 +245,5 @@ sb.rpc('prioritas_saya').then(({ error }) => {
   if (new URLSearchParams(location.search).get('sub') === 'prioritas') document.querySelector('#pilih-sub [data-sub=prioritas]').click();
 });
 </script>
-<script src="prioritas.js?v=1"></script>
 </body>
 </html>
