@@ -103,7 +103,7 @@ async function panggil(isi){
 }
 
 function item(x){
-  const n = x.username ? '@' + x.username : (x.produk || x.brand || x.nama || '');
+  const n = x.username ? '@' + x.username : (x.nama || x.produk || x.brand || '');
   const info = [];
   if (x.nama && x.username) info.push(x.nama);
   if (x.brand && x.nama) info.push(x.brand);
