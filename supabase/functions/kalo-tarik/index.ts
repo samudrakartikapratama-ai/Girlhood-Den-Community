@@ -102,6 +102,18 @@ async function tarikToko() {
   return isi.length;
 }
 
+// Nama inti brand dari nama toko, mis. "glad2glow.indo" → "glad2glow", "SKIN1004 Official Store" → "skin1004".
+function intiMerek(nama: string): string {
+  return String(nama || "").toLowerCase()
+    .replace(/official|store|shop|indonesia|\.indo\b|\.id\b|\bid\b/g, " ")
+    .replace(/[^a-z0-9]/g, "");
+}
+// Akun milik brand: handle/nama memuat nama brand yang dijualnya (glad2glow_jerawat menjual toko glad2glow.indo).
+function akunBrand(handle: string, nickname: string, merek?: string): boolean {
+  if (!merek || merek.length < 4) return false;
+  return (handle + nickname).toLowerCase().replace(/[^a-z0-9]/g, "").includes(merek);
+}
+
 async function tarikCreator() {
   const { data: sasaran, error } = await db.rpc("kalo_target_hunting", { p_toko: 6, p_produk: 4 });
   if (error) throw error;
@@ -109,7 +121,7 @@ async function tarikCreator() {
   const masuk: Record<string, any[]> = { komunitas: [], top_creator: [] };
   const fmt = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(1).replace(".", ",") + " M" : Math.round(n / 1e6) + " jt");
   const daftar = [
-    ...(sasaran?.toko || []).map((t: any) => ({ filter: { shop_id: String(t.shop_id) }, alasan: `Jual ${t.nama} (celah ${fmt(Number(t.celah) || 0)} di kita)` })),
+    ...(sasaran?.toko || []).map((t: any) => ({ filter: { shop_id: String(t.shop_id) }, merek: intiMerek(t.nama), alasan: `Jual ${t.nama} (celah ${fmt(Number(t.celah) || 0)} di kita)` })),
     ...(sasaran?.produk || []).map((p: any) => ({ filter: { product_id: String(p.product_id) }, alasan: `Produk sedang naik di TAP kita: ${String(p.nama || "").slice(0, 60)}` })),
   ];
   for (const s of daftar) {
@@ -119,6 +131,7 @@ async function tarikCreator() {
       for (const c of data || []) {
         const u = handle(c.creator_handle);
         if (!/^[a-z0-9._]{2,40}$/.test(u) || sudah.has(u)) continue;
+        if (akunBrand(u, String(c.creator_nickname || ""), (s as any).merek)) continue; // akun toko/brand yang tetap lolos filter INDEPENDENT
         sudah.add(u);
         masuk[jalur].push({ username: u, creator_id: c.creator_id ? String(c.creator_id) : null, nickname: String(c.creator_nickname || "").slice(0, 120),
           jalur, gmv30: num(c.revenue), followers: num(c.creator_followers), alasan: s.alasan.slice(0, 200) });

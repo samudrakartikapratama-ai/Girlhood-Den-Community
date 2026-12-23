@@ -191,6 +191,7 @@ function teksTugas(t: any[]) {
   return t.map((x) => `${x.urut}. ${x.judul} [${x.dilapor_at ? "sudah disetor: " + x.status : "belum disetor"}]` + ((x.data || []).length ? "\n   " + x.data.map(ringkasItem).join("; ") : "")).join("\n");
 }
 async function catatSetoran(staffId: string, p: any): Promise<string> {
+  p = pisahIsianBocor(p, ["hasil", "kendala", "opsi"]);
   const urut = Number(p?.urut), status = String(p?.status || "");
   if (!["selesai", "sebagian", "tidak"].includes(status)) return "GALAT: status harus selesai/sebagian/tidak";
   if (status !== "selesai" && !String(p?.opsi || "").trim()) return "DITOLAK: tugas belum selesai wajib disertai opsi solusi. Tanyakan opsinya dulu.";
@@ -214,7 +215,27 @@ const ALAT_SETOR = {
 };
 
 // ---------- Laporan harian resmi: disusun Aura dari cerita orangnya, satu per orang per hari (simpan ulang = memperbarui) ----------
+// Model kadang menyelipkan parameter berikutnya ke dalam satu isian ("...</hasil>\n<parameter name="kendala">...").
+// Pisahkan kembali ke kolomnya supaya laporan tidak tercampur.
+function pisahIsianBocor(p: any, kunci: string[]): any {
+  const hasil: Record<string, string> = {};
+  for (const k of kunci) hasil[k] = String(p?.[k] ?? "");
+  for (const k of kunci) {
+    const v = hasil[k];
+    const i = v.search(/<\/[a-z_]+>|<parameter name="/);
+    if (i < 0) continue;
+    hasil[k] = v.slice(0, i);
+    for (const m of v.slice(i).matchAll(/<parameter name="([a-z_]+)">([\s\S]*?)(?=<parameter name="|$)/g)) {
+      const isi = m[2].replace(/<\/[a-z_]+>\s*$/, "").trim();
+      if (kunci.includes(m[1]) && !hasil[m[1]].trim()) hasil[m[1]] = isi;
+    }
+  }
+  for (const k of kunci) hasil[k] = hasil[k].replace(/<\/?(parameter|[a-z_]+)( name="[a-z_]+")?>/g, "").trim();
+  return { ...p, ...hasil };
+}
+
 async function simpanLaporan(staffId: string, p: any): Promise<string> {
+  p = pisahIsianBocor(p, ["kegiatan", "hasil", "kendala", "rencana_besok"]);
   const kegiatan = String(p?.kegiatan || "").trim();
   if (kegiatan.length < 20) return "GALAT: isi kegiatan terlalu pendek; tulis lengkap semua kegiatan hari ini";
   const potong = (v: any, n: number) => String(v || "").trim().slice(0, n) || null;
