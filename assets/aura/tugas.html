@@ -24,6 +24,7 @@
 .sub{display:flex;gap:6px;margin:4px 0 12px}
 .sub button[aria-pressed=true]{border-color:var(--ember);background:rgba(255,90,31,.14)}
 #lihat-prioritas{display:grid;gap:10px}
+.p-misi{border-color:var(--ember);background:rgba(255,90,31,.08);display:grid;gap:6px}
 .p-kepala{display:grid;gap:10px}
 .p-kuota{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .p-kuota>div{display:grid;gap:4px;padding:10px;border:1px solid var(--garis2);border-radius:12px}
@@ -82,7 +83,7 @@
   <section id="lihat-prioritas" class="hidden"></section>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="prioritas.js?v=1"></script>
+<script src="prioritas.js?v=3"></script>
 <script>
 const URL_SB = 'https://ovfwbjeotrhkzjaxpuwq.supabase.co';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im92ZndiamVvdHJoa3pqYXhwdXdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4MzkyODAsImV4cCI6MjEwMDQxNTI4MH0.bdnC6isw4c5qynm3xwqCEs8uvuabkKDKWbQel0R602E';

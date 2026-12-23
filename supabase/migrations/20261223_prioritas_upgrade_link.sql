@@ -1,0 +1,4 @@
+-- Misi upgrade link (Des 2026): potensi = penjualan produk brand partner (Kalodata Nov) yang tidak lewat link Saturnine.
+-- Dipasang lewat migrasi prioritas_upgrade_link, prioritas_saya_upgrade, prioritas_saya_wa di Supabase (lihat riwayat migrasi).
+-- Kolom: upgrade_potensi, upgrade_naik_pct, upgrade_wajib (>= Rp15 jt), upgrade_produk; status_kontak tambah 'pindah'.
+-- Hitung ulang: select public.prioritas_hitung_upgrade();
