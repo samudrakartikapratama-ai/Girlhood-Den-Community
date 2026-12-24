@@ -1713,7 +1713,7 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
   <div class="card">
     <div class="field"><label>Brand + Produk</label><select id="vt-product-select"><option value="">Memuat...</option></select></div>
     <div class="field"><label>Link Video</label><input id="vt-video-link" placeholder="https://tiktok.com/..."></div>
-    <button class="btn btn-primary" id="vt-submit-btn" onclick="submitVtReport()">Submit VT</button>
+    <button class="btn btn-primary" id="vt-submit-btn" onclick="submitVtReport()">Kirim VT</button>
   </div>
   <div class="card-title">Semua Produk Approved</div>
   <div class="card" id="vt-progress-list"><div class="card-sub">Memuat data...</div></div>
@@ -2318,9 +2318,9 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
 <div class="og-popup-bg" id="vt-reject-popup">
   <div class="og-box" style="background:linear-gradient(165deg,var(--gold) 0%,#c98d1f 60%,#8f6510 100%)">
     <div class="og-icon-wrap" id="vt-reject-icon">⚠️</div>
-    <div class="og-title" id="vt-reject-title">Video Nggak Bisa Disubmit</div>
+    <div class="og-title" id="vt-reject-title">VT Belum Bisa Dikirim</div>
     <div class="og-body" id="vt-reject-body">-</div>
-    <button class="og-btn-primary" onclick="document.getElementById('vt-reject-popup').classList.remove('open')" style="color:#8f6510">Oke, Aku Ganti Videonya</button>
+    <button class="og-btn-primary" id="vt-reject-btn" onclick="document.getElementById('vt-reject-popup').classList.remove('open')" style="color:#8f6510">Oke, Aku Ganti Videonya</button>
   </div>
 </div>
 
@@ -4551,7 +4551,7 @@ async function loadCreatorEndorsementJobs(){
     } else if(draft.status === 'approved' && !draft.vt_report_id){
       bodyHtml += '<p style="margin:0 0 6px;font-size:11px;color:var(--teal)">✓ Draft video ke-' + currentSlot + ' udah di-acc brand. Posting videonya ke TikTok, terus submit link di bawah.</p>'
         + '<div class="field" style="margin-bottom:8px"><input type="text" placeholder="Link video TikTok..." id="endjob-link-' + j.id + '"></div>'
-        + '<button class="btn btn-primary btn-sm" style="width:100%" id="endjob-submit-' + j.id + '">Submit VT</button>';
+        + '<button class="btn btn-primary btn-sm" style="width:100%" id="endjob-submit-' + j.id + '">Kirim VT</button>';
     }
 
     card.innerHTML = bodyHtml;
@@ -4751,12 +4751,12 @@ async function submitEndorsementVt(campaignCreatorId, btn){
     });
     result = await res.json();
   } catch(e){
-    btn.disabled = false; btn.textContent = 'Submit VT';
-    showToast('Gagal menghubungi server. Coba lagi ya.');
+    btn.disabled = false; btn.textContent = 'Kirim VT';
+    showToast('Koneksinya lagi putus, kak. Coba kirim lagi ya.');
     return;
   }
   btn.disabled = false;
-  btn.textContent = 'Submit VT';
+  btn.textContent = 'Kirim VT';
   if(!result.valid){
     showToast(result.error || 'Gagal submit VT.');
     return;
@@ -6407,10 +6407,11 @@ async function loadVtReportPage(){
 }
 
 const VT_REJECT_CONTENT = {
-  duplicate: { icon: '🔁', title: 'Video Ini Udah Pernah Dipakai' },
-  old_video: { icon: '📅', title: 'Video Ini Bukan Video Baru' },
-  cant_verify: { icon: '❓', title: 'Link Video Nggak Bisa Diverifikasi' },
-  default: { icon: '⚠️', title: 'Video Nggak Bisa Disubmit' }
+  duplicate: { icon: '🔁', title: 'Video Ini Sudah Pernah Dilaporkan', btn: 'Oke, Aku Kirim Video Lain' },
+  old_video: { icon: '📅', title: 'Pakai Video Baru Ya', btn: 'Oke, Aku Kirim Video Lain' },
+  cant_verify: { icon: '🔗', title: 'Link-nya Belum Kebuka', btn: 'Oke, Aku Salin Ulang' },
+  belum_saturnine: { icon: '🛒', title: 'Cek Etalase Dulu Ya', btn: 'Oke, Aku Cek Etalase' },
+  default: { icon: '🙏', title: 'VT Belum Bisa Dikirim', btn: 'Oke' }
 };
 function showVtRejectionPopup(errorType, message){
   const content = VT_REJECT_CONTENT[errorType] || VT_REJECT_CONTENT.default;
@@ -6421,6 +6422,7 @@ function showVtRejectionPopup(errorType, message){
     ? ' Catatan: link baru dari video lama tetap terbaca sebagai video lama, karena tanggalnya dibaca langsung dari TikTok.'
     : (errorType === 'duplicate' ? ' Catatan: menyalin ulang link dari video yang sama tetap terbaca sebagai video yang sama.' : '');
   document.getElementById('vt-reject-body').textContent = message + catatanLink;
+  document.getElementById('vt-reject-btn').textContent = content.btn || 'Oke';
   document.getElementById('vt-reject-popup').classList.add('open');
 }
 
@@ -6447,23 +6449,23 @@ async function submitVtReport(){
     });
     result = await res.json();
   } catch(e){
-    btn.disabled = false; btn.textContent = 'Submit VT';
-    showVtRejectionPopup('default', 'Gagal menghubungi server. Coba lagi ya.');
+    btn.disabled = false; btn.textContent = 'Kirim VT';
+    showVtRejectionPopup('default', 'Koneksinya lagi putus, kak. Coba kirim lagi ya.');
     return;
   }
 
   btn.disabled = false;
-  btn.textContent = 'Submit VT';
+  btn.textContent = 'Kirim VT';
 
   if(!result.valid){
-    showVtRejectionPopup(result.errorType || 'default', result.error || 'Gagal submit VT.');
+    showVtRejectionPopup(result.errorType || 'default', result.error || 'VT belum tersimpan, coba kirim lagi ya kak.');
     return;
   }
 
   await logNotification('vt', {
     memberId: currentSession.memberId,
     sampleRequestId: requestId,
-    detail: 'Submit VT: ' + videoUrl
+    detail: 'Kirim VT: ' + videoUrl
   });
 
   linkInput.value = '';
@@ -6473,7 +6475,7 @@ async function submitVtReport(){
     checkFreezeStatus();
     return;
   }
-  let successMsg = 'VT berhasil disubmit!';
+  let successMsg = result.message || 'Yeay, VT kamu sudah masuk ✨';
   if(result.bonuses && result.bonuses.length > 0){
     successMsg += '\n\n🎉 ' + result.bonuses.join('\n🎉 ');
   }
@@ -6506,6 +6508,7 @@ function tampilkanCekTiktok(v, result){
   });
   const extra = [];
   if(result.pendingReview) extra.push('Laporanmu dicek tim dulu ya. Poin masuk setelah disetujui.');
+  else if(result.menunggu) extra.push('Data TikTok biasanya masuk 1–3 hari. Nanti kami cek otomatis, kakak nggak perlu lapor ulang 💕');
   if(result.bonuses && result.bonuses.length) extra.push('🎉 ' + result.bonuses.join('\n🎉 '));
   document.getElementById('vt-cek-extra').textContent = extra.join('\n');
   document.getElementById('vt-cek-popup').classList.add('open');

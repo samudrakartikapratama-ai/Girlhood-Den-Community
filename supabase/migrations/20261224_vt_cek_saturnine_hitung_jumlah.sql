@@ -1,0 +1,3 @@
+-- Diterapkan lewat MCP 24 Des 2026 (vt_cek_saturnine_hitung_jumlah).
+-- cek_saturnine_laporan: lolos bila jumlah video Saturnine (tap_promosi) >= urutan laporan; titik awal tidak dipakai lagi.
+-- cek_saturnine_kirim: cek sebelum laporan disimpan (video >= 3 hari yang belum tercatat Saturnine tidak bisa dikirim).
