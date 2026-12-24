@@ -664,6 +664,23 @@ td{padding:7px 6px;border-bottom:1px solid var(--border);vertical-align:top}
 .sr-foto-row input[type=file]{width:100%;font-size:11.5px;margin-bottom:2px}
 
 /* ================= POPUP REWARDS POIN (muncul tiap creator login) ================= */
+.vtu-bg{display:none;position:fixed;inset:0;background:rgba(74,43,71,.55);z-index:9999;align-items:center;justify-content:center;padding:16px}
+.vtu-bg.open{display:flex}
+.vtu-box{width:100%;max-width:380px;max-height:90vh;overflow-y:auto;background:#fff;border-radius:24px;padding:20px 18px 16px;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:vtuMasuk 320ms cubic-bezier(.23,1,.32,1) both}
+@keyframes vtuMasuk{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:none}}
+.vtu-label{display:inline-block;font-size:11px;font-weight:800;color:var(--pink);background:var(--pink-pale);padding:4px 10px;border-radius:999px}
+.vtu-judul{font-family:'Baloo 2',cursive;font-size:23px;line-height:1.15;margin:8px 0 4px;color:var(--dark)}
+.vtu-baris{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed #f1d6e4;opacity:0;animation:vtuNaik 260ms cubic-bezier(.23,1,.32,1) forwards}
+.vtu-baris:last-child{border-bottom:0}
+.vtu-baris:nth-child(1){animation-delay:120ms}.vtu-baris:nth-child(2){animation-delay:200ms}.vtu-baris:nth-child(3){animation-delay:280ms}.vtu-baris:nth-child(4){animation-delay:360ms}
+@keyframes vtuNaik{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.vtu-ik{flex:0 0 34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:17px;background:var(--pink-pale)}
+.vtu-baris b{display:block;font-size:13.5px;margin-bottom:2px;color:var(--dark)}
+.vtu-baris span{font-size:12.5px;color:#6d4f69;line-height:1.4}
+.vtu-maaf{font-size:12px;color:#6d4f69;background:#FFF7E6;border-radius:12px;padding:9px 11px;margin-top:12px;line-height:1.4}
+.vtu-btn{display:block;width:100%;border:0;border-radius:14px;padding:13px;font-size:14.5px;font-weight:800;cursor:pointer;margin-top:14px;background:var(--pink);color:#fff;transition:transform 120ms cubic-bezier(.23,1,.32,1)}
+.vtu-btn:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){.vtu-box,.vtu-baris{animation:none;opacity:1}}
 .reward-popup-bg{display:none;position:fixed;inset:0;background:rgba(74,43,71,.6);z-index:9998;align-items:center;justify-content:center;padding:16px}
 .reward-popup-bg.open{display:flex}
 .reward-popup-box{background:linear-gradient(160deg,var(--pink) 0%,#a80d3f 55%,#7a0a30 100%);border-radius:26px;max-width:460px;width:100%;max-height:90vh;overflow-y:auto;position:relative;box-shadow:0 30px 70px rgba(0,0,0,.4)}
@@ -2008,6 +2025,20 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
   </div>
 </div>
 
+<div class="vtu-bg" id="vt-update-popup" onclick="if(event.target===this) tutupVtUpdate()">
+  <div class="vtu-box" role="dialog" aria-labelledby="vtu-judul">
+    <span class="vtu-label">Pembaruan Kirim VT</span>
+    <div class="vtu-judul" id="vtu-judul">Ada yang baru di Kirim VT ✨</div>
+    <div>
+      <div class="vtu-baris"><div class="vtu-ik">✅</div><div><b>Dicek otomatis</b><span>Tercatat pakai link Saturnine? Langsung masuk.</span></div></div>
+      <div class="vtu-baris"><div class="vtu-ik">⏳</div><div><b>Video baru, tunggu sebentar</b><span>Data TikTok masuk 1–3 hari. Kami cek tiap jam, nggak perlu lapor ulang.</span></div></div>
+      <div class="vtu-baris"><div class="vtu-ik">🛒</div><div><b>Belum tercatat? Cek etalase</b><span>Hapus produk dobel yang komisinya lebih kecil, pasang ulang dari link Girlhood Den.</span></div></div>
+      <div class="vtu-baris"><div class="vtu-ik">📸</div><div><b>Self report boleh video lama</b><span>Asal pakai link Saturnine 💕</span></div></div>
+    </div>
+    <p class="vtu-maaf">Kemarin ada VT yang salah ditolak sistem kami. Semuanya sudah kami loloskan dan poinnya sudah masuk. Maaf ya kak 🙏</p>
+    <button class="vtu-btn" onclick="tutupVtUpdate()">Oke, paham</button>
+  </div>
+</div>
 <div class="reward-popup-bg" id="reward-popup-bg">
   <div class="reward-popup-box">
     <button class="rp-close-btn" onclick="closeRewardPopup()">✕</button>
@@ -10570,7 +10601,7 @@ async function showRewardPopup(){
       method:'POST', headers:{'Content-Type':'application/json','Authorization':auth}, body:'{}'
     });
     const j = await res.json();
-    if(!j.valid || !j.rewards || j.rewards.length === 0) return; // nggak ada hadiah aktif, jangan munculin popup kosong
+    if(!j.valid || !j.rewards || j.rewards.length === 0){ tampilkanVtUpdate(); return; } // nggak ada hadiah aktif, jangan munculin popup kosong
 
     const now = new Date();
     document.getElementById('rp-bulan-label').textContent = 'Bulan ' + BULAN_ID[now.getMonth()];
@@ -10596,10 +10627,24 @@ async function showRewardPopup(){
     }).join('');
 
     document.getElementById('reward-popup-bg').classList.add('open');
-  } catch(e){ /* Gagal ambil data, diem-diem aja jangan ganggu login */ }
+  } catch(e){ tampilkanVtUpdate(); /* Gagal ambil data, diem-diem aja jangan ganggu login */ }
 }
 function closeRewardPopup(){
   document.getElementById('reward-popup-bg').classList.remove('open');
+  tampilkanVtUpdate();
+}
+
+// Pengumuman pembaruan aturan Kirim VT (24 Des 2026): muncul sekali per creator, setelah pop-up reward.
+const VT_UPDATE_VERSI = '2026-12-24';
+function vtUpdateKunci(){ return 'ghd_vt_update_' + (currentSession.memberId || ''); }
+function tampilkanVtUpdate(){
+  if(currentSession.role !== 'creator' || !currentSession.memberId) return;
+  try { if(localStorage.getItem(vtUpdateKunci()) === VT_UPDATE_VERSI) return; } catch(e){}
+  document.getElementById('vt-update-popup').classList.add('open');
+}
+function tutupVtUpdate(){
+  try { localStorage.setItem(vtUpdateKunci(), VT_UPDATE_VERSI); } catch(e){}
+  document.getElementById('vt-update-popup').classList.remove('open');
 }
 
 const POIN_MENU_FROZEN = false; // Unfreeze - aturan anti-abuse (duplikat & video lama) udah aktif
