@@ -111,7 +111,8 @@ async function bahanSore(tgl: string) {
     });
   }
   const { data: bible } = await db.from("aura_bible").select("judul, isi").eq("aktif", true).order("urutan");
-  return { tgl, target: (prog as any)?.target || [], data_sampai: (prog as any)?.data_sampai, hari_jalan: (prog as any)?.hari_jalan, hari_bulan: (prog as any)?.hari_bulan, tim, bible: (bible || []).map((b: any) => `## ${b.judul}\n${b.isi}`).join("\n\n") };
+  // Pimpinan hanya membaca tentang orang di daftar tim ini (staf lama yang diabaikan tidak ikut di angka maupun teks).
+  return { tgl, target: ((prog as any)?.target || []).filter((t: any) => ![...diabaikan].some((n) => String(t?.kunci || "").startsWith(n.toLowerCase() + "_"))), data_sampai: (prog as any)?.data_sampai, hari_jalan: (prog as any)?.hari_jalan, hari_bulan: (prog as any)?.hari_bulan, tim, bible: (bible || []).map((b: any) => `## ${b.judul}\n${b.isi}`).join("\n\n") };
 }
 
 async function tulisSore(bahan: any): Promise<string> {
@@ -142,7 +143,9 @@ PERLU KAMU TAHU (paling banyak 3)
 
 ATURAN TULISAN:
 - Setiap poin harus bisa dipahami tanpa membaca poin lain dan tanpa membuka Aura. Tulis siapa, apa yang terjadi, dan kenapa penting. Contoh salah: "7 akun Glad2Glow". Contoh benar: "Fitri menemukan 7 akun di daftar Hunting yang ternyata akun toko Glad2Glow, bukan creator, jadi dilewati."
-- Jangan pakai istilah internal tanpa arti: jangan tulis "jalur", "celah", "layer", "KPI", "Bible", "SOW", "opsi". Ganti dengan kata biasa, misalnya "penjualan di luar link kita", "creator prioritas".
+- Jangan pakai istilah internal tanpa arti: jangan tulis "jalur", "celah", "layer", "KPI", "Bible", "SOW", "opsi", "Kantor AI", "pegangan". Ganti dengan kata biasa, misalnya "penjualan di luar link kita", "creator prioritas", "creator yang dipegang Fitri". Istilah dari chat tim (mis. "akun payday") juga dijelaskan dulu atau diganti.
+- Tulis rupiah singkat: Rp29,3 jt, Rp850 rb, Rp1,2 M. Jangan menulis angka penuh seperti Rp29.286.085.
+- Hanya bahas orang yang ada di daftar tim pada data. Jangan menyebut staf lain sama sekali, termasuk soal laporan, target, atau tim mereka.
 - Angka dan nama hanya dari data. Kalau data tidak cukup untuk satu bagian, tulis "data belum cukup" sekali saja.
 - Ini laporan untuk dibaca, bukan minta keputusan: jangan bertanya dan jangan memberi pilihan ke skp/Gabriella.
 - Jangan menyebut orang yang tidak ada di data tim.
