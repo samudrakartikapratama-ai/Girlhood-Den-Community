@@ -90,7 +90,9 @@ async function bahanSore(tgl: string) {
   const pimpinan = new Set((cfg || []).map((c: any) => c.value).filter(Boolean));
   const { data: org } = await db.from("aura_staff").select("staff_id, jalur, peran_kerja, pemegang_kunci, internal_staff!inner(nama, is_active)").neq("jalur", "pimpinan");
   const { data: abai } = await db.from("app_config").select("value").eq("key", "aura_sore_abaikan").maybeSingle();
-  const diabaikan = new Set<string>(Array.isArray(abai?.value) ? abai!.value : []);
+  let daftarAbai: unknown = abai?.value;
+  if (typeof daftarAbai === "string") { try { daftarAbai = JSON.parse(daftarAbai); } catch { daftarAbai = []; } }
+  const diabaikan = new Set<string>(Array.isArray(daftarAbai) ? daftarAbai.map(String) : []);
   const { data: prog } = await db.rpc("kantor_progres");
   const tim = [];
   for (const o of (org || []) as any[]) {
