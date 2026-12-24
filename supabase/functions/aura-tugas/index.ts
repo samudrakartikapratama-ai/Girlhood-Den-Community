@@ -88,11 +88,13 @@ async function bahanSore(tgl: string) {
   const awal = new Date(tgl + "T00:00:00+07:00").toISOString();
   const { data: cfg } = await db.from("app_config").select("value").in("key", ["kantor_ceo", "kantor_coo"]);
   const pimpinan = new Set((cfg || []).map((c: any) => c.value).filter(Boolean));
-  const { data: org } = await db.from("aura_staff").select("staff_id, jalur, peran_kerja, internal_staff!inner(nama, is_active)").neq("jalur", "pimpinan");
+  const { data: org } = await db.from("aura_staff").select("staff_id, jalur, peran_kerja, pemegang_kunci, internal_staff!inner(nama, is_active)").neq("jalur", "pimpinan");
+  const { data: abai } = await db.from("app_config").select("value").eq("key", "aura_sore_abaikan").maybeSingle();
+  const diabaikan = new Set<string>(Array.isArray(abai?.value) ? abai!.value : []);
   const { data: prog } = await db.rpc("kantor_progres");
   const tim = [];
   for (const o of (org || []) as any[]) {
-    if (!o.internal_staff?.is_active || pimpinan.has(o.staff_id)) continue;
+    if (!o.internal_staff?.is_active || pimpinan.has(o.staff_id) || diabaikan.has(o.internal_staff.nama)) continue;
     const [{ data: lap }, { data: tugas }, { data: chat }] = await Promise.all([
       db.from("aura_laporan").select("kegiatan, hasil, kendala, rencana, diubah_at").eq("staff_id", o.staff_id).eq("tanggal", tgl).maybeSingle(),
       db.from("aura_tugas").select("urut, judul, status, hasil, kendala, opsi, dilapor_at").eq("staff_id", o.staff_id).eq("tanggal", tgl).order("urut"),
@@ -105,6 +107,7 @@ async function bahanSore(tgl: string) {
       tugas_resmi: tugas || [],
       jumlah_pesan_ke_aura: (chat || []).length,
       cuplikan_pesan: (chat || []).slice(-15).map((c: any) => String(c.isi || "").slice(0, 300)),
+      misi_upgrade_link: o.pemegang_kunci ? (await db.rpc("aura_misi_upgrade", { p_pemegang: o.pemegang_kunci, p_tanggal: tgl })).data : null,
     });
   }
   const { data: bible } = await db.from("aura_bible").select("judul, isi").eq("aktif", true).order("urutan");
@@ -121,12 +124,30 @@ ${bible}
 DATA HARI INI (${data.tgl}):
 ${JSON.stringify(data).slice(0, 60000)}
 
-ISI LAPORAN (teks biasa, tanpa markdown/**, boleh baris baru dan tanda "-"):
-1. Satu kalimat pembuka: kondisi tim hari ini menurutmu.
-2. Per orang (yang punya laporan atau chat): 2–3 baris saja — apa hasil nyatanya (bukan menyalin kegiatan), apa yang kurang dibanding target bulan ini dan Bible, dan langkah tim untuk besok. Sebut @creator/brand dan angka hanya dari data.
-3. "Belum lapor": nama yang tidak punya laporan harian (kalau ada).
-4. "Blind spot": 1–3 hal penting yang tidak dibahas tim tapi terlihat dari data atau Bible (misal creator besar turun, sampel nyangkut, jalur yang jauh dari target).
-ATURAN: ini MURNI LAPORAN untuk dibaca, bukan minta keputusan: jangan ada bagian "perlu keputusan", jangan memberi opsi untuk dipilih skp/Gabriella, jangan bertanya ke mereka. jangan mengarang angka; kalau data tidak cukup, bilang tidak cukup (cukup sekali, jangan diulang-ulang). Nilai dengan jujur, termasuk kalau laporan cuma berisi kegiatan tanpa hasil. Kalau hari_jalan < 7, angka bulan berjalan, proyeksi, dan turun_separuh belum stabil: jangan jadikan kesimpulan atau blind spot. Maksimal 20 baris, kalimat pendek. Mulai langsung dengan "Aura · Laporan sore ${data.tgl}".`;
+BENTUK LAPORAN (teks biasa untuk chat Lark, tanpa markdown/**, tanpa tabel). Ikuti urutan dan judul ini persis:
+
+Aura · Laporan sore ${data.tgl}
+
+ANGKA HARI INI
+- Satu baris per orang dari misi_upgrade_link: "Nama: X dari Y creator sudah pindah link, Z dihubungi hari ini, GMV lewat link kita dari creator misi hari ini RpA (rata-rata harian sebelumnya RpB)". Kalau misi_upgrade_link kosong, lewati orang itu.
+
+PER ORANG (hanya yang punya laporan harian, tugas, atau chat ke Aura)
+Nama
+- Hasil: hasil nyata dengan @creator dan angka dari data. Bukan daftar kegiatan.
+- Masalah: hambatan terbesar, dalam bahasa sehari-hari.
+- Besok: satu langkah paling penting, sebut creator-nya.
+
+PERLU KAMU TAHU (paling banyak 3)
+- Hal penting dari data yang tidak dibahas tim, misalnya creator misi yang belum dihubungi padahal potensinya besar, creator yang pindah ke agensi lain, atau keluhan tim soal beban kerja.
+
+ATURAN TULISAN:
+- Setiap poin harus bisa dipahami tanpa membaca poin lain dan tanpa membuka Aura. Tulis siapa, apa yang terjadi, dan kenapa penting. Contoh salah: "7 akun Glad2Glow". Contoh benar: "Fitri menemukan 7 akun di daftar Hunting yang ternyata akun toko Glad2Glow, bukan creator, jadi dilewati."
+- Jangan pakai istilah internal tanpa arti: jangan tulis "jalur", "celah", "layer", "KPI", "Bible", "SOW", "opsi". Ganti dengan kata biasa, misalnya "penjualan di luar link kita", "creator prioritas".
+- Angka dan nama hanya dari data. Kalau data tidak cukup untuk satu bagian, tulis "data belum cukup" sekali saja.
+- Ini laporan untuk dibaca, bukan minta keputusan: jangan bertanya dan jangan memberi pilihan ke skp/Gabriella.
+- Jangan menyebut orang yang tidak ada di data tim.
+- Kalau hari_jalan < 7, jangan jadikan angka bulan berjalan sebagai kesimpulan.
+- Kalimat pendek. Maksimal 18 baris di luar judul.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
