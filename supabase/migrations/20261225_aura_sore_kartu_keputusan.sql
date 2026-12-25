@@ -1,0 +1,3 @@
+-- Diterapkan lewat MCP 25 Des 2026 (aura_sore_kartu_keputusan):
+-- aura_sore_kartu (kartu laporan sore yang terkirim per penerima) dan aura_keputusan (hal yang butuh keputusan pimpinan,
+-- diputuskan lewat tombol di kartu Lark). RLS aktif tanpa policy: hanya service role (edge function).

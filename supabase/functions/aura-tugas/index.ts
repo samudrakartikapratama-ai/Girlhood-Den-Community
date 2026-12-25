@@ -103,7 +103,7 @@ async function bahanSore(tgl: string) {
       db.from("kantor_chat").select("isi, created_at").eq("staff_id", o.staff_id).eq("agent", "aura").eq("peran", "user").gte("created_at", awal).order("id"),
     ]);
     tim.push({
-      nama: o.internal_staff.nama, peran: o.peran_kerja || o.jalur,
+      staff_id: o.staff_id, nama: o.internal_staff.nama, peran: o.peran_kerja || o.jalur,
       progres_bulan_ini: ((prog as any)?.per_orang || []).find((p: any) => p.nama === o.internal_staff.nama) || null,
       laporan_harian: lap || "BELUM ADA LAPORAN HARIAN",
       tugas_resmi: tugas || [],
@@ -119,31 +119,32 @@ async function bahanSore(tgl: string) {
 
 const potong = (t: unknown, n: number) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
 
-// Format ringkas (25 Des 2026): angka dihitung kode, AI hanya menulis 1 kalimat per orang + maks 2 hal penting.
-async function tulisSore(bahan: any): Promise<string> {
-  const { bible, ...data } = bahan;
-  const baris: string[] = ["Aura · " + data.tgl];
-  const total = (data.target || []).find((t: any) => t.kunci === "total_gmv");
-  if (total) baris.push("Target " + rp(total.target) + ": " + rp(total.aktual) + " (" + Math.round(total.persen) + "%) · perlu " + rp(total.perlu_per_hari) + "/hari · proyeksi " + rp(total.proyeksi));
-  const misi = data.tim.filter((t: any) => t.misi_upgrade_link && t.misi_upgrade_link.creator_misi);
-  if (misi.length) baris.push("Pindah link: " + misi.map((t: any) => t.nama + " " + (t.misi_upgrade_link.sudah_pindah || 0) + "/" + t.misi_upgrade_link.creator_misi + " (" + (t.misi_upgrade_link.dihubungi_hari_ini || 0) + " dihubungi hari ini)").join(" · "));
+// Laporan sore sebagai kartu Lark (25 Des 2026): angka dari sistem, AI menulis hasil/kendala/saran per orang
+// dan hal yang butuh keputusan pimpinan (tombol Setuju / Tolak / Bahas dulu, diproses lark-bot).
+type IsiSore = { orang: { nama: string; hasil: string; kendala: string; saran: string }[]; keputusan: { nama: string; isi: string; saran: string }[] };
 
+async function tulisSore(bahan: any): Promise<IsiSore> {
+  const { bible, ...data } = bahan;
   const perintah = `Kamu Aura, asisten internal Girlhood Den. Pembacanya skp (CEO, punya ADHD) dan Bu Gabriella (COO). Mereka hanya mau inti yang berbobot.
 
-BIBLE (cara kerja skp):
+BIBLE (cara kerja skp, dasar saranmu):
 ${bible}
 
 DATA HARI INI (${data.tgl}):
 ${JSON.stringify(data).slice(0, 60000)}
 
 Balas HANYA JSON tanpa teks lain:
-{"orang": {"<nama>": "<satu kalimat>"}, "penting": ["<kalimat>"]}
+{"orang":[{"nama":"","hasil":"","kendala":"","saran":""}],"keputusan":[{"nama":"","isi":"","saran":""}]}
 
-- "orang": hanya anggota tim yang punya laporan harian, tugas, atau chat ke Aura hari ini. Satu kalimat, maks 150 karakter: hasil paling berarti hari ini (pakai @creator dan angka) lalu langkah besok. Contoh: "@ariesgirl974 dan @elsfrdllp pindah ke link kita; besok kejar @kymaja01 (potensi Rp98 jt)."
-- "penting": 0 sampai 2 kalimat, maks 150 karakter, hanya hal yang mengubah keputusan skp (uang hilang, creator besar lepas, tim macet). Kalau tidak ada, kosongkan.
-- Jangan mengulang angka target dan pindah link (sudah ditulis sistem).
+- "orang": hanya anggota tim yang punya laporan harian, tugas, atau chat ke Aura hari ini.
+  - hasil: hasil paling berarti hari ini, pakai @creator dan angka. Bukan daftar kegiatan.
+  - kendala: hambatan terbesar orang itu (dari laporan, chat, atau data, mis. creator besar yang belum dihubungi). Kosongkan kalau tidak ada.
+  - saran: satu langkah konkret untuk besok yang menjawab kendala itu, dari cara kerja di Bible.
+  - Tiap kolom maks 110 karakter.
+- "keputusan": 0 sampai 3 hal yang tim tidak bisa jalan tanpa izin pimpinan (komisi, budget, aturan, brand). isi: siapa butuh apa dan kenapa penting (angka kalau ada), maks 150 karakter. saran: rekomendasi Aura, maks 90 karakter. Jangan masukkan hal yang bisa diputuskan tim sendiri.
+- Jangan menulis angka target GMV dan pindah link (sudah ditulis sistem).
 - Bahasa sehari-hari. Dilarang: jalur, celah, layer, KPI, Bible, SOW, opsi, Kantor AI, pegangan, misi.
-- Rupiah singkat (Rp29,3 jt). Angka dan nama hanya dari data. Jangan bertanya, jangan memberi pilihan.`;
+- Rupiah singkat (Rp29,3 jt). Angka dan nama hanya dari data. Jangan menyebut orang di luar daftar tim.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
@@ -153,25 +154,124 @@ Balas HANYA JSON tanpa teks lain:
   if (!r.ok) throw new Error("Claude " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
   const mentah = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
   let isi: any = {};
-  try { isi = JSON.parse(mentah.slice(mentah.indexOf("{"), mentah.lastIndexOf("}") + 1)); } catch { isi = {}; }
+  try { isi = JSON.parse(mentah.slice(mentah.indexOf("{"), mentah.lastIndexOf("}") + 1)); } catch { throw new Error("jawaban Aura bukan JSON"); }
   const namaTim = new Set(data.tim.map((t: any) => t.nama));
-  const orang = Object.entries(isi.orang || {}).filter(([n, k]) => namaTim.has(n) && String(k || "").trim());
-  if (orang.length) { baris.push(""); for (const [n, k] of orang) baris.push(n + ": " + potong(k, 170)); }
-  const penting = (Array.isArray(isi.penting) ? isi.penting : []).map((k: unknown) => potong(k, 170)).filter(Boolean).slice(0, 2);
-  if (penting.length) { baris.push(""); for (const k of penting) baris.push("⚠️ " + k); }
-  if (baris.length < 2) throw new Error("laporan sore kosong");
-  return baris.join("\n");
+  return {
+    orang: (Array.isArray(isi.orang) ? isi.orang : []).filter((o: any) => namaTim.has(o?.nama) && String(o?.hasil || "").trim())
+      .map((o: any) => ({ nama: o.nama, hasil: potong(o.hasil, 130), kendala: potong(o.kendala, 130), saran: potong(o.saran, 130) })),
+    keputusan: (Array.isArray(isi.keputusan) ? isi.keputusan : []).filter((k: any) => namaTim.has(k?.nama) && String(k?.isi || "").trim()).slice(0, 3)
+      .map((k: any) => ({ nama: k.nama, isi: potong(k.isi, 170), saran: potong(k.saran, 110) })),
+  };
 }
 
-// uji = true: hanya mengembalikan teks (tidak dikirim), untuk dicek dulu
-async function sore(uji = false, tanggal?: string) {
-  const tgl = uji && /^\d{4}-\d{2}-\d{2}$/.test(String(tanggal)) ? String(tanggal) : hariIni();
+const persen = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, Math.round((a / b) * 100))) : 0);
+// Diagram batang mendatar (persen) untuk komponen chart kartu Lark.
+function diagram(baris: { k: string; v: number }[], warna: string) {
+  return {
+    tag: "chart", aspect_ratio: baris.length > 2 ? "16:9" : "2:1",
+    chart_spec: {
+      type: "bar", direction: "horizontal",
+      data: [{ id: "d", values: baris }],
+      xField: "v", yField: "k",
+      bar: { style: { fill: warna, cornerRadius: 4 } },
+      barBackground: { visible: true, style: { fill: "#EFEFEF", cornerRadius: 4 } },
+      label: { visible: true, position: "inside-right" },
+      axes: [{ orient: "bottom", visible: false, min: 0, max: 100 }, { orient: "left", label: { visible: true } }],
+      padding: { top: 4, bottom: 4, left: 4, right: 8 },
+    },
+  };
+}
+
+function tglIndoPendek(ymd: string) {
+  const b = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+  const [, m, d] = ymd.split("-").map(Number);
+  return d + " " + b[m - 1];
+}
+
+function blokKeputusan(k: { id: number; nama: string; isi: string; saran: string; status?: string; oleh?: string }) {
+  const atas = { tag: "markdown", content: "**" + k.nama + ":** " + k.isi + (k.saran ? "\n<font color='blue'>Saran Aura: " + k.saran + "</font>" : "") };
+  if (k.status && k.status !== "menunggu") {
+    const label: Record<string, string> = { setuju: "✅ Disetujui", tolak: "❌ Ditolak", bahas: "💬 Dibahas dulu" };
+    return [atas, { tag: "markdown", element_id: "kep" + k.id, content: "<font color='grey'>" + (label[k.status] || k.status) + (k.oleh ? " oleh " + k.oleh : "") + " · sudah dikabari ke " + k.nama + "</font>" }];
+  }
+  const tombol = (teks: string, aksi: string, jenis: string) => ({
+    tag: "column", width: "auto",
+    elements: [{ tag: "button", text: { tag: "plain_text", content: teks }, type: jenis, behaviors: [{ type: "callback", value: { aura_keputusan: k.id, aksi } }] }],
+  });
+  return [atas, { tag: "column_set", element_id: "kep" + k.id, flex_mode: "flow", columns: [tombol("Setuju", "setuju", "primary"), tombol("Tolak", "tolak", "danger"), tombol("Bahas dulu", "bahas", "default")] }];
+}
+
+function buatKartu(data: any, isi: IsiSore, keputusan: { id: number; nama: string; isi: string; saran: string }[]) {
+  const el: any[] = [];
+  const t = (data.target || []) as any[];
+  const total = t.find((x) => x.kunci === "total_gmv"), top = t.find((x) => x.kunci === "caca_gmv"), kom = t.find((x) => x.kunci === "komunitas_gmv");
+  if (total) {
+    el.push({ tag: "markdown", content: "**GMV bulan ini " + rp(total.aktual) + "** dari target " + rp(total.target) + " (" + Math.round(total.persen) + "%)\nPerlu " + rp(total.perlu_per_hari) + "/hari · proyeksi akhir bulan " + rp(total.proyeksi) });
+    const baris = [{ k: "Total", v: persen(total.aktual, total.target) }];
+    if (top) baris.push({ k: "Top creator", v: persen(top.aktual, top.target) });
+    if (kom) baris.push({ k: "Komunitas", v: persen(kom.aktual, kom.target) });
+    el.push(diagram(baris, "#257de0"));
+    const rinci = [top && "Top creator " + rp(top.aktual) + " / " + rp(top.target), kom && "Komunitas " + rp(kom.aktual) + " / " + rp(kom.target)].filter(Boolean).join(" · ");
+    if (rinci) el.push({ tag: "markdown", content: "<font color='grey'>" + rinci + " (angka dalam %)</font>" });
+  }
+  const misi = data.tim.filter((x: any) => x.misi_upgrade_link && x.misi_upgrade_link.creator_misi);
+  if (misi.length) {
+    el.push({ tag: "hr" });
+    el.push({ tag: "markdown", content: "**Creator pindah link**\n" + misi.map((x: any) => x.nama + ": " + (x.misi_upgrade_link.sudah_pindah || 0) + "/" + x.misi_upgrade_link.creator_misi + " · " + (x.misi_upgrade_link.dihubungi_hari_ini || 0) + " dihubungi hari ini").join("\n") });
+    el.push(diagram(misi.map((x: any) => ({ k: x.nama, v: persen(x.misi_upgrade_link.sudah_pindah || 0, x.misi_upgrade_link.creator_misi) })), "#00b894"));
+  }
+  if (keputusan.length) {
+    el.push({ tag: "hr" });
+    el.push({ tag: "markdown", content: "**⚠️ Butuh keputusanmu**" });
+    for (const k of keputusan) el.push(...blokKeputusan(k));
+  }
+  if (isi.orang.length) {
+    el.push({ tag: "hr" });
+    for (const o of isi.orang) {
+      el.push({ tag: "markdown", content: "**" + o.nama + "**\n✅ " + o.hasil + (o.kendala ? "\n⚠️ " + o.kendala : "") + (o.saran ? "\n<font color='blue'>💡 " + o.saran + "</font>" : "") });
+    }
+  }
+  return {
+    schema: "2.0",
+    config: { update_multi: true, width_mode: "fill" },
+    header: { title: { tag: "plain_text", content: "Aura · laporan sore " + tglIndoPendek(data.tgl) }, template: "carmine" },
+    body: { elements: el },
+  };
+}
+
+async function kirimKartu(jenis: string, tgl: string, p: { nama: string; open_id: string }, kartu: unknown, contoh: boolean) {
+  if (!contoh) {
+    const { data: log } = await db.from("kantor_lark_log").insert({
+      event_id: `aura-${jenis}-${tgl}-${p.open_id}`, chat_type: "p2p", pertanyaan: `[aura ${jenis} otomatis]`, jawaban: JSON.stringify(kartu).slice(0, 20000),
+    }).select("id").maybeSingle();
+    if (!log) return `${p.nama}: dilewati (sudah terkirim)`;
+  }
+  try {
+    const m = await lark("POST", "/open-apis/im/v1/messages?receive_id_type=open_id", { receive_id: p.open_id, msg_type: "interactive", content: JSON.stringify(kartu) });
+    await db.from("aura_sore_kartu").insert({ tanggal: tgl, penerima_nama: p.nama, open_id: p.open_id, message_id: m.message_id, kartu, contoh });
+    return `${p.nama}: terkirim`;
+  } catch (e) {
+    return `${p.nama}: gagal (${String((e as Error)?.message || e).slice(0, 160)})`;
+  }
+}
+
+// uji = true: hanya mengembalikan isi (tidak dikirim). contoh = true: kartu dikirim ke skp saja, tanpa tercatat sebagai laporan harian.
+async function sore(uji = false, tanggal?: string, contoh = false) {
+  const tgl = (uji || contoh) && /^\d{4}-\d{2}-\d{2}$/.test(String(tanggal)) ? String(tanggal) : hariIni();
   const bahan = await bahanSore(tgl);
   if (!bahan.tim.some((t: any) => t.jumlah_pesan_ke_aura || typeof t.laporan_harian === "object" || t.tugas_resmi.length)) return ["tidak ada aktivitas tim hari ini"];
-  const teks = await tulisSore(bahan);
-  if (uji) return [teks];
+  const isi = await tulisSore(bahan);
+  if (uji) return [JSON.stringify(isi)];
+  const staf = new Map(bahan.tim.map((t: any) => [t.nama, t.staff_id]));
+  const keputusan: { id: number; nama: string; isi: string; saran: string }[] = [];
+  for (const k of isi.keputusan) {
+    const { data } = await db.from("aura_keputusan").insert({ tanggal: tgl, staff_id: staf.get(k.nama) || null, nama_staff: k.nama, isi: k.isi, saran: k.saran, contoh }).select("id").single();
+    keputusan.push({ id: data!.id, ...k });
+  }
+  const kartu = buatKartu(bahan, isi, keputusan);
+  const penerima = (await penerimaPimpinan()).filter((p) => !contoh || /skp/i.test(p.nama));
   const hasil: string[] = [];
-  for (const p of await penerimaPimpinan()) hasil.push(await kirim("sore", p.open_id, p.nama, teks));
+  for (const p of penerima) hasil.push(await kirimKartu("sore", tgl, p, kartu, contoh));
   return hasil;
 }
 
@@ -214,7 +314,7 @@ Deno.serve(async (req) => {
   const { data: ok } = kunci ? await db.rpc("kantor_cek_kunci_olah", { p_kunci: kunci }) : { data: false };
   if (ok !== true) return new Response("forbidden", { status: 403 });
   const b = await req.json().catch(() => ({}));
-  const kerja: Record<string, () => Promise<string[]>> = { pagi, ingat, rekap, senin, sore: () => sore(b.uji === true, b.tanggal) };
+  const kerja: Record<string, () => Promise<string[]>> = { pagi, ingat, rekap, senin, sore: () => sore(b.uji === true, b.tanggal, b.contoh === true) };
   if (!kerja[b.jenis]) return new Response("bad", { status: 400 });
   try { return new Response(JSON.stringify({ ok: true, hasil: await kerja[b.jenis]() }), { headers: { "content-type": "application/json" } }); }
   catch (e) { console.error(b.jenis, e); return new Response(JSON.stringify({ ok: false, galat: String((e as Error)?.message || e) }), { status: 500 }); }
