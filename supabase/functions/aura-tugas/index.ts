@@ -117,52 +117,50 @@ async function bahanSore(tgl: string) {
   return { tgl, target: ((prog as any)?.target || []).filter((t: any) => ![...diabaikan].some((n) => String(t?.kunci || "").startsWith(n.toLowerCase() + "_"))), data_sampai: (prog as any)?.data_sampai, hari_jalan: (prog as any)?.hari_jalan, hari_bulan: (prog as any)?.hari_bulan, tim, bible: (bible || []).map((b: any) => `## ${b.judul}\n${b.isi}`).join("\n\n") };
 }
 
+const potong = (t: unknown, n: number) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
+
+// Format ringkas (25 Des 2026): angka dihitung kode, AI hanya menulis 1 kalimat per orang + maks 2 hal penting.
 async function tulisSore(bahan: any): Promise<string> {
   const { bible, ...data } = bahan;
-  const perintah = `Kamu Aura, asisten internal Girlhood Den. Tulis LAPORAN SORE untuk skp (CEO) dan Bu Gabriella (COO), dikirim lewat chat pribadi Lark. Mereka sibuk: langsung ke isi, tanpa basa-basi, tanpa salam panjang.
+  const baris: string[] = ["Aura · " + data.tgl];
+  const total = (data.target || []).find((t: any) => t.kunci === "total_gmv");
+  if (total) baris.push("Target " + rp(total.target) + ": " + rp(total.aktual) + " (" + Math.round(total.persen) + "%) · perlu " + rp(total.perlu_per_hari) + "/hari · proyeksi " + rp(total.proyeksi));
+  const misi = data.tim.filter((t: any) => t.misi_upgrade_link && t.misi_upgrade_link.creator_misi);
+  if (misi.length) baris.push("Pindah link: " + misi.map((t: any) => t.nama + " " + (t.misi_upgrade_link.sudah_pindah || 0) + "/" + t.misi_upgrade_link.creator_misi + " (" + (t.misi_upgrade_link.dihubungi_hari_ini || 0) + " dihubungi hari ini)").join(" · "));
 
-BIBLE (cara kerja skp, dasar penilaianmu):
+  const perintah = `Kamu Aura, asisten internal Girlhood Den. Pembacanya skp (CEO, punya ADHD) dan Bu Gabriella (COO). Mereka hanya mau inti yang berbobot.
+
+BIBLE (cara kerja skp):
 ${bible}
 
 DATA HARI INI (${data.tgl}):
 ${JSON.stringify(data).slice(0, 60000)}
 
-BENTUK LAPORAN (teks biasa untuk chat Lark, tanpa markdown/**, tanpa tabel). Ikuti urutan dan judul ini persis:
+Balas HANYA JSON tanpa teks lain:
+{"orang": {"<nama>": "<satu kalimat>"}, "penting": ["<kalimat>"]}
 
-Aura · Laporan sore ${data.tgl}
-
-ANGKA HARI INI
-- Satu baris per orang dari misi_upgrade_link: "Nama: X dari Y creator sudah pindah link, Z dihubungi hari ini, GMV lewat link kita dari creator misi hari ini RpA (rata-rata harian sebelumnya RpB)". Kalau misi_upgrade_link kosong, lewati orang itu.
-
-PER ORANG (hanya yang punya laporan harian, tugas, atau chat ke Aura)
-Nama
-- Hasil: hasil nyata dengan @creator dan angka dari data. Bukan daftar kegiatan.
-- Masalah: hambatan terbesar, dalam bahasa sehari-hari.
-- Besok: satu langkah paling penting, sebut creator-nya.
-
-PERLU KAMU TAHU (paling banyak 3)
-- Hal penting dari data yang tidak dibahas tim, misalnya creator misi yang belum dihubungi padahal potensinya besar, creator yang pindah ke agensi lain, atau keluhan tim soal beban kerja.
-
-ATURAN TULISAN:
-- Setiap poin harus bisa dipahami tanpa membaca poin lain dan tanpa membuka Aura. Tulis siapa, apa yang terjadi, dan kenapa penting. Contoh salah: "7 akun Glad2Glow". Contoh benar: "Fitri menemukan 7 akun di daftar Hunting yang ternyata akun toko Glad2Glow, bukan creator, jadi dilewati."
-- Jangan pakai istilah internal tanpa arti: jangan tulis "jalur", "celah", "layer", "KPI", "Bible", "SOW", "opsi", "Kantor AI", "pegangan". Ganti dengan kata biasa, misalnya "penjualan di luar link kita", "creator prioritas", "creator yang dipegang Fitri". Istilah dari chat tim (mis. "akun payday") juga dijelaskan dulu atau diganti.
-- Tulis rupiah singkat: Rp29,3 jt, Rp850 rb, Rp1,2 M. Jangan menulis angka penuh seperti Rp29.286.085.
-- Hanya bahas orang yang ada di daftar tim pada data. Jangan menyebut staf lain sama sekali, termasuk soal laporan, target, atau tim mereka.
-- Angka dan nama hanya dari data. Kalau data tidak cukup untuk satu bagian, tulis "data belum cukup" sekali saja.
-- Ini laporan untuk dibaca, bukan minta keputusan: jangan bertanya dan jangan memberi pilihan ke skp/Gabriella.
-- Jangan menyebut orang yang tidak ada di data tim.
-- Kalau hari_jalan < 7, jangan jadikan angka bulan berjalan sebagai kesimpulan.
-- Kalimat pendek. Maksimal 18 baris di luar judul.`;
+- "orang": hanya anggota tim yang punya laporan harian, tugas, atau chat ke Aura hari ini. Satu kalimat, maks 150 karakter: hasil paling berarti hari ini (pakai @creator dan angka) lalu langkah besok. Contoh: "@ariesgirl974 dan @elsfrdllp pindah ke link kita; besok kejar @kymaja01 (potensi Rp98 jt)."
+- "penting": 0 sampai 2 kalimat, maks 150 karakter, hanya hal yang mengubah keputusan skp (uang hilang, creator besar lepas, tim macet). Kalau tidak ada, kosongkan.
+- Jangan mengulang angka target dan pindah link (sudah ditulis sistem).
+- Bahasa sehari-hari. Dilarang: jalur, celah, layer, KPI, Bible, SOW, opsi, Kantor AI, pegangan, misi.
+- Rupiah singkat (Rp29,3 jt). Angka dan nama hanya dari data. Jangan bertanya, jangan memberi pilihan.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 8000, messages: [{ role: "user", content: perintah }] }),
+    body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages: [{ role: "user", content: perintah }] }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error("Claude " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
-  const teks = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n").trim();
-  if (!teks) throw new Error("laporan sore kosong (" + j.stop_reason + ")");
-  return teks;
+  const mentah = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
+  let isi: any = {};
+  try { isi = JSON.parse(mentah.slice(mentah.indexOf("{"), mentah.lastIndexOf("}") + 1)); } catch { isi = {}; }
+  const namaTim = new Set(data.tim.map((t: any) => t.nama));
+  const orang = Object.entries(isi.orang || {}).filter(([n, k]) => namaTim.has(n) && String(k || "").trim());
+  if (orang.length) { baris.push(""); for (const [n, k] of orang) baris.push(n + ": " + potong(k, 170)); }
+  const penting = (Array.isArray(isi.penting) ? isi.penting : []).map((k: unknown) => potong(k, 170)).filter(Boolean).slice(0, 2);
+  if (penting.length) { baris.push(""); for (const k of penting) baris.push("⚠️ " + k); }
+  if (baris.length < 2) throw new Error("laporan sore kosong");
+  return baris.join("\n");
 }
 
 // uji = true: hanya mengembalikan teks (tidak dikirim), untuk dicek dulu
