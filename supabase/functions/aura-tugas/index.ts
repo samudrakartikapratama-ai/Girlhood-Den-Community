@@ -133,7 +133,7 @@ ${bible}
 DATA HARI INI (${data.tgl}):
 ${JSON.stringify(data).slice(0, 60000)}
 
-Isi alat laporan_sore:
+Wajib jawab dengan memanggil alat laporan_sore (sekali), tanpa teks lain:
 
 - "orang": hanya anggota tim yang punya laporan harian, tugas, atau chat ke Aura hari ini.
   - hasil: hasil paling berarti hari ini, pakai @creator dan angka. Bukan daftar kegiatan.
@@ -155,7 +155,6 @@ Isi alat laporan_sore:
           orang: { type: "array", items: { type: "object", required: ["nama", "hasil", "kendala", "saran"], properties: { nama: { type: "string" }, hasil: { type: "string" }, kendala: { type: "string" }, saran: { type: "string" } } } },
           keputusan: { type: "array", items: { type: "object", required: ["nama", "isi", "saran"], properties: { nama: { type: "string" }, isi: { type: "string" }, saran: { type: "string" } } } },
         } } }],
-      tool_choice: { type: "tool", name: "laporan_sore" },
     }),
   });
   const j = await r.json();
