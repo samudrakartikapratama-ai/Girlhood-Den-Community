@@ -133,8 +133,7 @@ ${bible}
 DATA HARI INI (${data.tgl}):
 ${JSON.stringify(data).slice(0, 60000)}
 
-Balas HANYA JSON tanpa teks lain:
-{"orang":[{"nama":"","hasil":"","kendala":"","saran":""}],"keputusan":[{"nama":"","isi":"","saran":""}]}
+Isi alat laporan_sore:
 
 - "orang": hanya anggota tim yang punya laporan harian, tugas, atau chat ke Aura hari ini.
   - hasil: hasil paling berarti hari ini, pakai @creator dan angka. Bukan daftar kegiatan.
@@ -148,13 +147,21 @@ Balas HANYA JSON tanpa teks lain:
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 4000, messages: [{ role: "user", content: perintah }] }),
+    body: JSON.stringify({
+      model: MODEL, max_tokens: 4000, messages: [{ role: "user", content: perintah }],
+      tools: [{ name: "laporan_sore", description: "Isi laporan sore", input_schema: {
+        type: "object", required: ["orang", "keputusan"],
+        properties: {
+          orang: { type: "array", items: { type: "object", required: ["nama", "hasil", "kendala", "saran"], properties: { nama: { type: "string" }, hasil: { type: "string" }, kendala: { type: "string" }, saran: { type: "string" } } } },
+          keputusan: { type: "array", items: { type: "object", required: ["nama", "isi", "saran"], properties: { nama: { type: "string" }, isi: { type: "string" }, saran: { type: "string" } } } },
+        } } }],
+      tool_choice: { type: "tool", name: "laporan_sore" },
+    }),
   });
   const j = await r.json();
   if (!r.ok) throw new Error("Claude " + r.status + ": " + String(j?.error?.message || "").slice(0, 200));
-  const mentah = (j.content || []).filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
-  let isi: any = {};
-  try { isi = JSON.parse(mentah.slice(mentah.indexOf("{"), mentah.lastIndexOf("}") + 1)); } catch { throw new Error("jawaban Aura bukan JSON"); }
+  const isi: any = (j.content || []).find((b: any) => b.type === "tool_use")?.input;
+  if (!isi) throw new Error("Aura tidak mengisi laporan (" + j.stop_reason + ")");
   const namaTim = new Set(data.tim.map((t: any) => t.nama));
   return {
     orang: (Array.isArray(isi.orang) ? isi.orang : []).filter((o: any) => namaTim.has(o?.nama) && String(o?.hasil || "").trim())
