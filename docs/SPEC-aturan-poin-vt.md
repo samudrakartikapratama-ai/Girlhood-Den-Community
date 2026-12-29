@@ -1,6 +1,6 @@
 # Spec: Satu sumber aturan poin VT
 
-Status: DRAFT — menunggu persetujuan skp (29 Des 2026)
+Status: DISETUJUI skp 29 Des 2026 — payday dari tanggal posting, tuntas dari tanggal setor, batas 60 per bulan VT dikirim, aturan streak lama dihapus. Sudah dipasang.
 
 ## Tujuan
 Poin VT creator selalu benar, lewat jalur mana pun VT disetujui. Aturan poin ditulis di satu tempat saja, dan ada tes otomatis yang gagal kalau aturannya rusak.

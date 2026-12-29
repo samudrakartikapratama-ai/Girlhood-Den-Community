@@ -31,30 +31,6 @@ async function getMember(req: Request): Promise<{ id: string; nama: string; stat
   return (member as any) || null;
 }
 
-async function getActiveRulePoin(kategori: string, fallback: number): Promise<number | null> {
-  const { data } = await supabaseAdmin.from("point_rules").select("poin, is_active").eq("kategori", kategori).maybeSingle();
-  if (!data || !data.is_active) return null;
-  return data.poin ?? fallback;
-}
-
-async function awardPoin(memberId: string, kategori: string, poin: number, deskripsi: string) {
-  await supabaseAdmin.from("points_ledger").insert({ member_id: memberId, kategori, poin, deskripsi });
-  await supabaseAdmin.from("notifications").insert({ kategori: "poin", member_id: memberId, detail_text: (poin > 0 ? "+" : "") + poin + " poin — " + deskripsi });
-}
-
-// aturan lama (dipakai selama saklar mati)
-function isEventDateLama(d: Date): boolean {
-  const day = d.getDate();
-  const month = d.getMonth() + 1;
-  if (day >= 25 && day <= 30) return true;
-  if (month >= 1 && month <= 12) {
-    const kembar = new Date(d.getFullYear(), month - 1, month);
-    const diffDays = Math.round((d.getTime() - kembar.getTime()) / 86400000);
-    if (Math.abs(diffDays) <= 3) return true;
-  }
-  return false;
-}
-
 function todayJakartaRange(): { start: string, end: string } {
   const now = new Date();
   const todayStr = now.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
@@ -67,61 +43,6 @@ async function aturanBaru(): Promise<boolean> {
   const { data } = await supabaseAdmin.from("app_config").select("value").eq("key", "aturan_30sep").maybeSingle();
   return data?.value === "on";
 }
-function jakartaYMD(d = new Date()): { y: number; m: number; d: number } {
-  const s = d.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-  const [y, m, dd] = s.split("-").map(Number);
-  return { y, m, d: dd };
-}
-function awalBulanJakartaISO(): string {
-  const { y, m } = jakartaYMD();
-  return new Date(y + "-" + String(m).padStart(2, "0") + "-01T00:00:00+07:00").toISOString();
-}
-// Payday: tanggal 25-28 (WIB)
-function isPayday(now = new Date()): boolean {
-  const { d } = jakartaYMD(now);
-  return d >= 25 && d <= 28;
-}
-// Tanggal kembar (1/1, 2/2, ... 12/12) +- 2 hari (WIB)
-function isTanggalKembar(now = new Date()): boolean {
-  const { y, m, d } = jakartaYMD(now);
-  const hariIni = Date.UTC(y, m - 1, d);
-  for (const off of [-1, 0, 1]) {
-    let bulan = m + off, tahun = y;
-    if (bulan < 1) { bulan = 12; tahun -= 1; }
-    if (bulan > 12) { bulan = 1; tahun += 1; }
-    const kembar = Date.UTC(tahun, bulan - 1, bulan);
-    if (Math.abs(Math.round((hariIni - kembar) / 86400000)) <= 2) return true;
-  }
-  return false;
-}
-const KATEGORI_NON_GMV = ["report_vt", "event_post", "tanggal_kembar"];
-const BATAS_NON_GMV_BULANAN = 60;
-async function sisaKuotaNonGmv(memberId: string): Promise<number> {
-  const { data } = await supabaseAdmin.from("points_ledger").select("poin")
-    .eq("member_id", memberId).in("kategori", KATEGORI_NON_GMV).gte("created_at", awalBulanJakartaISO());
-  const terpakai = (data || []).reduce((s: number, r: any) => s + (r.poin || 0), 0);
-  return Math.max(0, BATAS_NON_GMV_BULANAN - terpakai);
-}
-// Beri poin non-GMV dengan batas 60/bulan. Mengembalikan poin yang benar-benar masuk.
-async function awardPoinBerbatas(memberId: string, kategori: string, poin: number, deskripsi: string): Promise<number> {
-  const sisa = await sisaKuotaNonGmv(memberId);
-  const masuk = Math.min(poin, sisa);
-  if (masuk <= 0) return 0;
-  await awardPoin(memberId, kategori, masuk, deskripsi + (masuk < poin ? " (sisa batas bulanan)" : ""));
-  return masuk;
-}
-
-// Tanggal paket ini diterima creator: konfirmasi terima PERTAMA setelah paket ini dikirim
-// (atau setelah request dibuat bila tanggal kirim tidak tercatat). Konfirmasi paket lama dari brand yang sama tidak dipakai.
-async function tanggalTerimaPaket(memberId: string, brandId: string, requestId: string, requestedAt: string | null): Promise<string | null> {
-  const { data: lg } = await supabaseAdmin.from("logistics").select("confirmed_at").eq("sample_request_id", requestId).maybeSingle();
-  const sejak = lg?.confirmed_at || requestedAt;
-  let q = supabaseAdmin.from("delivery_confirmations").select("confirmed_at").eq("member_id", memberId).eq("brand_id", brandId);
-  if (sejak) q = q.gte("confirmed_at", new Date(new Date(sejak).getTime() - 60000).toISOString());
-  const { data } = await q.order("confirmed_at", { ascending: true }).limit(1).maybeSingle();
-  return data?.confirmed_at || null;
-}
-
 // ===== Tanggal posting video: dibaca dari ID video TikTok (32 bit teratas = detik Unix). Tanpa API. =====
 const OEMBED_UA = "Mozilla/5.0 (compatible; GirlhoodDenBot/1.0)";
 type InfoVideo = { status: "ok" | "invalid" | "unknown"; id: string | null; postedAt: Date | null; note: string };
@@ -231,11 +152,12 @@ async function beriAtauTahan(vtId: string, memberId: string, hak: Hak[], curiga:
     status = (data && data[0]?.status) || "belum"; info = (data && data[0]?.info) || "";
   }
   if (!curiga && status === "ya") {
-    for (const h of hak) {
-      const m = h.berbatas ? await awardPoinBerbatas(memberId, h.kategori, h.poin, h.deskripsi) : (await awardPoin(memberId, h.kategori, h.poin, h.deskripsi), h.poin);
-      if (m) pesan.push("+" + m + " poin (" + h.label + ")");
-    }
-    await supabaseAdmin.from("poin_tertahan").insert({ member_id: memberId, vt_report_id: vtId, kategori: "cek_saturnine", poin: 0, deskripsi: "Penanda cek link Saturnine", berbatas: false, status: "diberikan", alasan: info, dicek_at: new Date().toISOString(), selesai_at: new Date().toISOString() });
+    // Satu jalur bayar: poin_tertahan_berikan (batas 60 per bulan VT dikirim dihitung di database).
+    const baris = [...hak.map((h) => ({ member_id: memberId, vt_report_id: vtId, kategori: h.kategori, poin: h.poin, deskripsi: h.deskripsi, berbatas: h.berbatas, status: "menunggu", alasan: info })),
+      { member_id: memberId, vt_report_id: vtId, kategori: "cek_saturnine", poin: 0, deskripsi: "Penanda cek link Saturnine", berbatas: false, status: "menunggu", alasan: info }];
+    const { data: ins } = await supabaseAdmin.from("poin_tertahan").insert(baris).select("id, kategori");
+    await supabaseAdmin.rpc("poin_tertahan_berikan", { p_ids: (ins || []).map((r: any) => r.id), p_alasan: info });
+    for (const h of hak) pesan.push("+" + h.poin + " poin (" + h.label + ")");
     return { pesan, lolos: true };
   }
   const st = curiga ? "perlu_cek" : "menunggu";
@@ -302,7 +224,6 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    const brandId = (sr as any).brand_products?.brand_id;
     const brandName = (sr as any).brand_products?.brands?.nama_brand || "-";
     const produkName = (sr as any).brand_products?.nama_produk || "-";
     const tiktokProductId = (sr as any).brand_products?.tiktok_product_id || "";
@@ -326,6 +247,8 @@ Deno.serve(async (req: Request) => {
       const ganda = (lain || []).some((x: any) => x.sample_requests?.member_id !== memberId || x.sample_requests?.brand_product_id === sr.brand_product_id);
       if (ganda) return json({ valid: false, errorType: "duplicate", error: DUPE_MESSAGE }, 400);
     }
+    // Cek cepat saat link ditempel (belum dikirim): berhenti di sini, tidak menyimpan apa pun.
+    if (body.cekSaja) return json({ valid: true, cek: true });
 
     // ===== Mencurigakan: masuk antrean Verifikasi VT, poin menunggu keputusan internal =====
     // Creator yang sudah menghubungkan TikTok dicek lewat API TikTok (akun, keranjang Saturnine, penjualan).
@@ -377,44 +300,14 @@ Deno.serve(async (req: Request) => {
     }
 
     if (baru) {
-      const hak: Hak[] = [];
+      // Aturan poin hanya di database: poin_vt_hak (report_vt, payday, tanggal kembar). Bonus tuntas: sow_tuntas_susulan (tiap jam).
+      const { data: hakDb } = insertedRow?.id ? await supabaseAdmin.rpc("poin_vt_hak", { p_vt: insertedRow.id }) : { data: [] };
+      const hak: Hak[] = (hakDb || []) as Hak[];
       let totalVt = 0, required = 0;
-      if (isSelfReport) {
-        // Produk sendiri: setiap video dapat poin, semuanya dalam batas 60 poin/bulan.
-        const pv = await getActiveRulePoin("report_vt", 3);
-        if (pv) hak.push({ kategori: "report_vt", poin: pv, deskripsi: "Video produk milik sendiri — " + brandName, berbatas: true, label: "video" });
-      } else {
-        const { count } = await supabaseAdmin.from("vt_reports").select("id", { count: "exact", head: true }).eq("sample_request_id", requestId).eq("status", "approved");
+      if (!isSelfReport) {
+        const { count } = await supabaseAdmin.from("vt_reports").select("id", { count: "exact", head: true }).eq("sample_request_id", requestId).neq("status", "rejected");
         totalVt = count || 0;
         required = VT_REQUIRED[sr.tipe_sow_dipilih] ?? 0;
-        if (!curiga && totalVt > required) {
-          const p = await getActiveRulePoin("report_vt", 3);
-          if (p) hak.push({ kategori: "report_vt", poin: p, deskripsi: "Video tambahan — " + brandName, berbatas: true, label: "video tambahan" });
-        }
-        // Bonus tuntas: 3 video selesai paling lambat 3 hari sejak PAKET INI dikonfirmasi diterima.
-        if (!curiga && required > 0 && totalVt === required && brandId) {
-          const diterima = await tanggalTerimaPaket(memberId, brandId, requestId, sr.requested_at);
-          if (diterima) {
-            const deadline = new Date(diterima); deadline.setDate(deadline.getDate() + 3);
-            if (new Date() <= deadline) {
-              const p = await getActiveRulePoin("sow_tuntas", 25);
-              if (p) hak.push({ kategori: "sow_tuntas", poin: p, deskripsi: "Tuntas tepat waktu (3 video dalam 3 hari) — " + brandName, berbatas: false, label: "tuntas tepat waktu" });
-            }
-          }
-        }
-        // Request Sample yang mencurigakan: poin video tambahan dihitung saat internal menyetujui (seperti video lain).
-        if (curiga) {
-          const p = await getActiveRulePoin("report_vt", 3);
-          if (p && totalVt + 1 > required) hak.push({ kategori: "report_vt", poin: p, deskripsi: "Video tambahan — " + brandName, berbatas: true, label: "video tambahan" });
-        }
-      }
-      if (isPayday()) {
-        const p = await getActiveRulePoin("event_post", 5);
-        if (p) hak.push({ kategori: "event_post", poin: p, deskripsi: "Posting saat payday — " + brandName, berbatas: true, label: "payday" });
-      }
-      if (isTanggalKembar()) {
-        const p = await getActiveRulePoin("tanggal_kembar", 5);
-        if (p) hak.push({ kategori: "tanggal_kembar", poin: p, deskripsi: "Posting di tanggal kembar — " + brandName, berbatas: true, label: "tanggal kembar" });
       }
       const hasil = insertedRow?.id ? await beriAtauTahan(insertedRow.id, memberId, hak, curiga) : { pesan: [], lolos: false };
       const bonuses = hasil.pesan;
@@ -424,42 +317,8 @@ Deno.serve(async (req: Request) => {
       return json({ valid: true, totalVt, required, bonuses, verifikasi: vk, menunggu: true, message: "VT kamu sudah kami terima, kak 💕 Data TikTok biasanya masuk 1–3 hari. Nanti kami cek otomatis, kakak nggak perlu lapor ulang." });
     }
 
-    // ===== aturan lama (saklar mati) =====
-    if (isSelfReport) {
-      return json({ valid: true, pendingReview: true, message: "Video kamu sudah masuk dan sedang dicek tim. Poin masuk setelah disetujui." });
-    }
-    const bonuses: string[] = [];
-    const { count } = await supabaseAdmin.from("vt_reports").select("id", { count: "exact", head: true }).eq("sample_request_id", requestId).eq("status", "approved");
-    const totalVt = count || 0;
-    const required = VT_REQUIRED[sr.tipe_sow_dipilih] ?? 0;
-    if (totalVt > required) {
-      const poin = await getActiveRulePoin("report_vt", 10);
-      if (poin !== null) { await awardPoin(memberId, "report_vt", poin, "Report VT melebihi SOW — " + brandName); bonuses.push("+" + poin + " poin (VT melebihi SOW)"); }
-    }
-    if (isEventDateLama(new Date())) {
-      const poin = await getActiveRulePoin("event_post", 5);
-      if (poin !== null) { await awardPoin(memberId, "event_post", poin, "Posting saat event — " + brandName); bonuses.push("+" + poin + " poin (posting saat event)"); }
-    }
-    if (required > 0 && totalVt === required && brandId) {
-      const diterima = await tanggalTerimaPaket(memberId, brandId, requestId, sr.requested_at);
-      if (diterima) {
-        const anchor = new Date(diterima);
-        const deadline = new Date(anchor); deadline.setDate(deadline.getDate() + 3);
-        const onTime = new Date() <= deadline;
-        const { data: streakRow } = await supabaseAdmin.from("creator_sow_streak").select("streak_count").eq("member_id", memberId).maybeSingle();
-        let streak = streakRow?.streak_count || 0;
-        if (onTime) {
-          streak += 1;
-          if (streak >= 3) {
-            const poin = await getActiveRulePoin("sow_tuntas", 25);
-            if (poin !== null) { await awardPoin(memberId, "sow_tuntas", poin, "Tuntas 3 SOW berturut-turut tepat waktu"); bonuses.push("+" + poin + " poin (tuntas 3 SOW berturut-turut)"); }
-            streak = 0;
-          }
-        } else { streak = 0; }
-        await supabaseAdmin.from("creator_sow_streak").upsert({ member_id: memberId, streak_count: streak, updated_at: new Date().toISOString() });
-      }
-    }
-    return json({ valid: true, totalVt, required, bonuses });
+    // Aturan lama sudah dihapus (29 Des 2026): poin hanya lewat aturan baru di atas.
+    return json({ valid: true, pendingReview: isSelfReport, message: "VT kamu sudah masuk, kak 💕" });
   } catch (e) {
     return json({ valid: false, error: "Ada gangguan, coba kirim lagi ya kak. (" + String(e) + ")" }, 400);
   }

@@ -324,6 +324,8 @@ body{font-family:'Segoe UI',Calibri,sans-serif;background:radial-gradient(ellips
 .sr-compare-box{text-align:center}
 .sr-compare-box .lbl{font-size:9px;font-weight:800;color:var(--gray-text);margin-bottom:4px}
 .sr-compare-box img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;border:2px solid #fff;cursor:pointer}
+.vt-link-cek{margin:6px 0 0;font-size:12px;line-height:1.4;min-height:0}
+.vt-link-cek-galat{color:var(--red);font-weight:700}
 .sr-vt-link-box{background:#fff;border-radius:10px;padding:9px 11px;margin-bottom:10px;font-size:11px}
 .sr-vt-link-box a{color:var(--pink);font-weight:800;word-break:break-all}
 .sr-vt-link-box .cutoff{margin-top:5px;font-size:10px;color:var(--gray-text)}
@@ -1728,8 +1730,8 @@ input.tp-asli::-webkit-calendar-picker-indicator{position:absolute;inset:0;width
   <button class="btn btn-outline btn-sm" style="width:100%;margin:8px 0 4px" onclick="closeModal('m-c4'); openSelfReportModal();">📸 Udah Punya Produknya Duluan? Ajukan di Sini</button>
   <div id="vt-tiktok-status" style="margin:8px 0 4px"></div>
   <div class="card">
-    <div class="field"><label>Brand + Produk</label><select id="vt-product-select"><option value="">Memuat...</option></select></div>
-    <div class="field"><label>Link Video</label><input id="vt-video-link" placeholder="https://tiktok.com/..."></div>
+    <div class="field"><label>Brand + Produk</label><select id="vt-product-select" onchange="cekLinkVt()"><option value="">Memuat...</option></select></div>
+    <div class="field"><label>Link Video</label><input id="vt-video-link" placeholder="https://tiktok.com/..." oninput="cekLinkVt()"><p id="vt-link-cek" class="vt-link-cek" aria-live="polite"></p></div>
     <button class="btn btn-primary" id="vt-submit-btn" onclick="submitVtReport()">Kirim VT</button>
   </div>
   <div class="card-title">Semua Produk Approved</div>
@@ -6455,6 +6457,36 @@ function showVtRejectionPopup(errorType, message){
   document.getElementById('vt-reject-body').textContent = message + catatanLink;
   document.getElementById('vt-reject-btn').textContent = content.btn || 'Oke';
   document.getElementById('vt-reject-popup').classList.add('open');
+}
+
+// Cek link begitu ditempel: video yang sudah pernah dilaporkan atau video lama langsung ketahuan, sebelum tekan Kirim.
+let cekLinkVtTimer = null, cekLinkVtUrut = 0;
+function cekLinkVt(){
+  clearTimeout(cekLinkVtTimer);
+  const pesan = document.getElementById('vt-link-cek');
+  const btn = document.getElementById('vt-submit-btn');
+  pesan.textContent = ''; pesan.className = 'vt-link-cek'; btn.disabled = false;
+  const videoUrl = document.getElementById('vt-video-link').value.trim();
+  const requestId = document.getElementById('vt-product-select').value;
+  if(!requestId || !/tiktok\.com\//i.test(videoUrl)) return;
+  cekLinkVtTimer = setTimeout(async function(){
+    const urut = ++cekLinkVtUrut;
+    try {
+      const { data: { session } } = await db.auth.getSession();
+      const res = await fetch(SUPABASE_URL + '/functions/v1/creator-submit-vt-report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + session.access_token },
+        body: JSON.stringify({ requestId, videoUrl, cekSaja: true })
+      });
+      const r = await res.json();
+      if(urut !== cekLinkVtUrut) return;
+      if(!r.valid && (r.errorType === 'duplicate' || r.errorType === 'old_video')){
+        pesan.textContent = (r.errorType === 'duplicate' ? '🔁 ' : '📅 ') + r.error;
+        pesan.className = 'vt-link-cek vt-link-cek-galat';
+        btn.disabled = true;
+      }
+    } catch(e){ /* cek cepat gagal: tidak apa-apa, pengecekan tetap jalan saat Kirim */ }
+  }, 600);
 }
 
 async function submitVtReport(){
