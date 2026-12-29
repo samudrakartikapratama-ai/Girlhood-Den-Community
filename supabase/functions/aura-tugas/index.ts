@@ -140,8 +140,9 @@ Wajib jawab dengan memanggil alat laporan_sore (sekali), tanpa teks lain:
   - kendala: hambatan terbesar orang itu (dari laporan, chat, atau data, mis. creator besar yang belum dihubungi). Kosongkan kalau tidak ada.
   - saran: satu langkah konkret untuk besok yang menjawab kendala itu, dari cara kerja di Bible.
   - Tiap kolom maks 110 karakter.
-- "keputusan": 0 sampai 3 hal yang tim tidak bisa jalan tanpa izin pimpinan (komisi, budget, aturan, brand). isi: siapa butuh apa dan kenapa penting (angka kalau ada), maks 150 karakter. saran: rekomendasi Aura, maks 90 karakter. Jangan masukkan hal yang bisa diputuskan tim sendiri.
-- Jangan menulis angka target GMV dan pindah link (sudah ditulis sistem).
+- "keputusan": 0 sampai 3 hal yang tim tidak bisa jalan tanpa izin pimpinan (komisi, budget, aturan, brand). WAJIB: setiap kendala yang menunggu izin atau angka dari skp (mis. persen komisi, budget, boleh/tidak) masuk ke sini, bukan ke saran. isi: siapa butuh apa dan kenapa penting (angka kalau ada), maks 150 karakter. saran: rekomendasi Aura, maks 90 karakter. Jangan masukkan hal yang bisa diputuskan tim sendiri.
+- Jangan menulis angka target GMV, GMV harian, creator naik/turun, produk terlaris, pindah link, sampel dan VT tertunda (sudah ditulis sistem dari data "ekstra").
+- Jangan menulis masalah yang di data sudah selesai (mis. sudah ditangani tim/sistem); kendala harus yang masih terbuka.
 - Bahasa sehari-hari. Dilarang: jalur, celah, layer, KPI, Bible, SOW, opsi, Kantor AI, pegangan, misi.
 - Rupiah singkat (Rp29,3 jt). Angka dan nama hanya dari data. Jangan menyebut orang di luar daftar tim.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
@@ -174,14 +175,14 @@ const persen = (a: number, b: number) => (b > 0 ? Math.max(0, Math.min(100, Math
 // Diagram batang mendatar (persen) untuk komponen chart kartu Lark.
 function diagram(baris: { k: string; v: number }[], warna: string) {
   return {
-    tag: "chart", aspect_ratio: baris.length > 2 ? "16:9" : "2:1",
+    tag: "chart", height: (28 * baris.length + 12) + "px",
     chart_spec: {
       type: "bar", direction: "horizontal",
       data: [{ id: "d", values: baris }],
-      xField: "v", yField: "k",
+      xField: "v", yField: "k", barWidth: 9,
       bar: { style: { fill: warna, cornerRadius: 4 } },
       barBackground: { visible: true, style: { fill: "#EFEFEF", cornerRadius: 4 } },
-      label: { visible: true, position: "inside-right" },
+      label: { visible: true, position: "outside", style: { fontSize: 11 } },
       axes: [{ orient: "bottom", visible: false, min: 0, max: 100 }, { orient: "left", label: { visible: true } }],
       padding: { top: 4, bottom: 4, left: 4, right: 8 },
     },
@@ -207,8 +208,18 @@ function blokKeputusan(k: { id: number; nama: string; isi: string; saran: string
   return [atas, { tag: "column_set", element_id: "kep" + k.id, flex_mode: "flow", columns: [tombol("Setuju", "setuju", "primary"), tombol("Tolak", "tolak", "danger"), tombol("Bahas dulu", "bahas", "default")] }];
 }
 
+const pendekProduk = (n: string) => potong(String(n || "").split("|")[0].replace(/[\[【(][^\]】)]*[\]】)]/g, "").replace(/\s+/g, " ").trim(), 48);
+const rpSelisih = (n: number) => (n >= 0 ? "+" : "−") + rp(Math.abs(n));
+
 function buatKartu(data: any, isi: IsiSore, keputusan: { id: number; nama: string; isi: string; saran: string }[]) {
   const el: any[] = [];
+  const ek = data.ekstra || {};
+  if (ek.jam) {
+    const a = Number(ek.gmv_hari_ini || 0), b = Number(ek.gmv_kemarin_jam_sama || 0);
+    const arah = b > 0 ? (a >= b ? "<font color='green'>▲ " + Math.round((a / b - 1) * 100) + "%</font>" : "<font color='red'>▼ " + Math.round((1 - a / b) * 100) + "%</font>") : "";
+    el.push({ tag: "markdown", content: "**GMV hari ini " + rp(a) + "** " + arah + "\n<font color='grey'>Kemarin sampai jam " + ek.jam + ": " + rp(b) + " · seharian kemarin " + rp(Number(ek.gmv_kemarin_penuh || 0)) + "</font>" });
+    el.push({ tag: "hr" });
+  }
   const t = (data.target || []) as any[];
   const total = t.find((x) => x.kunci === "total_gmv"), top = t.find((x) => x.kunci === "caca_gmv"), kom = t.find((x) => x.kunci === "komunitas_gmv");
   if (total) {
@@ -226,6 +237,25 @@ function buatKartu(data: any, isi: IsiSore, keputusan: { id: number; nama: strin
     el.push({ tag: "markdown", content: "**Creator pindah link**\n" + misi.map((x: any) => x.nama + ": " + (x.misi_upgrade_link.sudah_pindah || 0) + "/" + x.misi_upgrade_link.creator_misi + " · " + (x.misi_upgrade_link.dihubungi_hari_ini || 0) + " dihubungi hari ini").join("\n") });
     el.push(diagram(misi.map((x: any) => ({ k: x.nama, v: persen(x.misi_upgrade_link.sudah_pindah || 0, x.misi_upgrade_link.creator_misi) })), "#00b894"));
   }
+  const naik = (ek.naik || []) as any[], turun = (ek.turun || []) as any[];
+  if (naik.length || turun.length) {
+    el.push({ tag: "hr" });
+    const kolom = (judul: string, xs: any[], warna: string, tanda: string) => ({ tag: "column", width: "weighted", weight: 1, elements: [{ tag: "markdown", content: "**" + judul + "**\n" + (xs.length ? xs.map((x) => "<font color='" + warna + "'>" + tanda + "</font> @" + x.u + " " + rpSelisih(Number(x.selisih))).join("\n") : "<font color='grey'>-</font>") }] });
+    el.push({ tag: "column_set", flex_mode: "bisect", columns: [kolom("Naik paling banyak", naik, "green", "▲"), kolom("Turun paling banyak", turun, "red", "▼")] });
+  }
+  const produk = (ek.produk || []) as any[];
+  if (produk.length) {
+    el.push({ tag: "hr" });
+    el.push({ tag: "markdown", content: "**Produk paling laku lewat link kita**\n" + produk.map((x, i) => (i + 1) + ". " + pendekProduk(x.nama) + " · " + rp(Number(x.gmv)) + " · " + Number(x.n).toLocaleString("id-ID") + " order").join("\n") });
+  }
+  const pindah = (ek.pindah_hari_ini || []) as any[];
+  if (pindah.length) {
+    el.push({ tag: "markdown", content: "**Pindah link hari ini (" + pindah.length + ")**\n" + pindah.map((x) => "@" + x.u + (Number(x.potensi) ? " (potensi " + rp(Number(x.potensi)) + ")" : "")).join(" · ") });
+  }
+  const tunda: string[] = [];
+  if (Number(ek.sampel_belum_dikirim)) tunda.push("📦 " + ek.sampel_belum_dikirim + " sampel belum dikirim brand lewat 3 hari" + ((ek.sampel_per_brand || []).length ? " · " + (ek.sampel_per_brand as any[]).map((x) => x.brand + " " + x.n).join(", ") : ""));
+  if (Number(ek.vt_menunggu_cek)) tunda.push("🎬 " + ek.vt_menunggu_cek + " VT menunggu dicek tim");
+  if (tunda.length) { el.push({ tag: "hr" }); el.push({ tag: "markdown", content: "**Tertunda**\n" + tunda.join("\n") }); }
   if (keputusan.length) {
     el.push({ tag: "hr" });
     el.push({ tag: "markdown", content: "**⚠️ Butuh keputusanmu**" });
@@ -265,6 +295,8 @@ async function kirimKartu(jenis: string, tgl: string, p: { nama: string; open_id
 async function sore(uji = false, tanggal?: string, contoh = false) {
   const tgl = (uji || contoh) && /^\d{4}-\d{2}-\d{2}$/.test(String(tanggal)) ? String(tanggal) : hariIni();
   const bahan = await bahanSore(tgl);
+  const { data: ekstra } = await db.rpc("aura_sore_ekstra", { p_tanggal: tgl });
+  (bahan as any).ekstra = ekstra || {};
   if (!bahan.tim.some((t: any) => t.jumlah_pesan_ke_aura || typeof t.laporan_harian === "object" || t.tugas_resmi.length)) return ["tidak ada aktivitas tim hari ini"];
   const isi = await tulisSore(bahan);
   if (uji) return [JSON.stringify(isi)];

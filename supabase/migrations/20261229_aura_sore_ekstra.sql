@@ -1,0 +1,2 @@
+-- Diterapkan lewat MCP 29 Des 2026 (aura_sore_ekstra): bahan tambahan laporan sore Aura
+-- (GMV hari ini vs kemarin di jam yang sama, creator naik/turun, produk terlaris, pindah link hari ini, sampel & VT tertunda).
