@@ -64,7 +64,26 @@ Deno.serve(async (req: Request) => {
         }
       }
     }
-    return J({ ok: true, laporan: perLaporan.size, laporanYa, laporanTidak, laporanTetap, keInternal, poinMasuk, detik: Math.round((Date.now() - t0) / 1000) });
+    // Antrean cek manual: kalau link Saturnine sekarang sudah terbukti (mis. ID produk baru terisi), setujui otomatis.
+    // Tidak menolak otomatis, dan tidak menyentuh kasus akun beda (tetap diputuskan tim).
+    let otomatisSetuju = 0;
+    const { data: antre } = await db.from("poin_tertahan").select("id, vt_report_id, alasan").eq("status", "perlu_cek").limit(800);
+    const perVt = new Map<string, any[]>();
+    for (const p of antre || []) { const a = perVt.get(p.vt_report_id) || []; a.push(p); perVt.set(p.vt_report_id, a); }
+    for (const [vtId, daftar] of perVt) {
+      if (Date.now() - t0 > 110000) break;
+      if (daftar.some((d) => String(d.alasan || "").startsWith("Video dari akun"))) continue;
+      const { data: vt } = await db.from("vt_reports").select("status").eq("id", vtId).maybeSingle();
+      if (!vt || vt.status !== "pending") continue;
+      const { data: cek } = await db.rpc("cek_saturnine_laporan", { p_vt: vtId });
+      const c = (cek && cek[0]) || { status: "belum", info: "" };
+      if (c.status !== "ya") continue;
+      await db.from("vt_reports").update({ status: "approved", reviewed_at: new Date().toISOString() }).eq("id", vtId).eq("status", "pending");
+      const { data: masuk } = await db.rpc("poin_tertahan_berikan", { p_ids: daftar.map((d) => d.id), p_alasan: "disetujui otomatis: " + c.info });
+      poinMasuk += Number(masuk) || 0;
+      otomatisSetuju++;
+    }
+    return J({ ok: true, otomatisSetuju, laporan: perLaporan.size, laporanYa, laporanTidak, laporanTetap, keInternal, poinMasuk, detik: Math.round((Date.now() - t0) / 1000) });
   } catch (e) {
     return J({ ok: false, error: String(e) }, 500);
   }
