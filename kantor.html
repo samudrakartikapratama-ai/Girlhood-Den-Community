@@ -312,8 +312,6 @@ const AG = [
   {id:"gregorius", nm:"Gregorius", rl:"Analyst", job:"Analisa angka mendalam (GMV, creator, brand). Belum punya jadwal kerja.", desk:[588,526], an:"l"},
   {id:"caroline", nm:"Caroline", rl:"Asisten AE", job:"Bantu Ara: brand yang belum kirim sample, produk viral, analisa brand vs pesaing, plus data FastMoss. Disuruh lewat Lark, misal: Caroline, sample yang belum dikirim brand.", desk:[940,505], an:"e"},
   {id:"nadine", nm:"Nadine", rl:"Asisten Creator", job:"Bantu Riche & Caca: cari KOL potensial dari data FastMoss (dipisah: belum join / terindikasi Saturnine / sudah terdaftar) dan KOL lama yang perlu disapa. Disuruh lewat Lark, misal: Nadine, KOL KIME yang belum join.", desk:[866,570], an:"g"},
-  {id:"dante", nm:"Dante", rl:"Sosmed Specialist", job:"10 ide konten TikTok Girlhood Den per hari dan naskah ide yang dipilih Gabriella. Jalan Senin–Jumat 09.40.", desk:[778,616], an:"h"},
-  {id:"marco", nm:"Marco", rl:"Editor", job:"Edit video konten. Belum punya jadwal kerja.", desk:[418,482], an:"n"}
 ];
 const BOSS = [{id:"ceo", nm:"CEO", rl:"Ruang CEO", boss:true, pos:[585,250]}, {id:"gabriella", nm:"Gabriella", rl:"COO", boss:true, pos:[1140,350]}];
 const SLOTS = {
@@ -422,7 +420,7 @@ function jakarta(){
 }
 function statusOf(a, t){
   const d = state.agents[a.id] || {};
-  const simTanya = SIM === "keputusan" ? ({gantara:{untuk:"ceo"}, caroline:{untuk:"ceo"}, dante:{untuk:"coo"}})[a.id] : null;
+  const simTanya = SIM === "keputusan" ? ({gantara:{untuk:"ceo"}, caroline:{untuk:"ceo"}})[a.id] : null;
   const tanya = SIM ? simTanya : state.reqs.find(r => r.agent === a.id && r.status !== "dijawab");
   if (tanya) return {st:"menunggu", place:tanya.untuk === "coo" ? "coo" : "ceo", task:d.task};
   if (t.rapat) return {st:"kerja", place:"rapat", task:"Rapat evaluasi mingguan"};
@@ -1183,7 +1181,7 @@ $("pg-pindah-btn").addEventListener("click", async () => {
 });
 $("pg-cari").addEventListener("input", () => { PG.tampil = 60; renderPg(); });
 function mulaiNgobrol(){
-  if (!NG.agent || !AG.some(a => a.id === NG.agent)) NG.agent = state.peran === "coo" ? "dante" : "gantara";
+  if (!NG.agent || !AG.some(a => a.id === NG.agent)) NG.agent = "gantara";
   renderAgenNg(); pilihAgenNg(NG.agent);
 }
 (async () => {

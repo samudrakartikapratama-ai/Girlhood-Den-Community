@@ -348,7 +348,7 @@ Deno.serve(async (req) => {
     // Laporan terjadwal karyawan AI, dipanggil cron database (kunci rahasia dari Vault).
     if (!(await kunciCocok(req.headers.get("x-kantor-kunci")))) return new Response("forbidden", { status: 403 });
     const b = await req.json().catch(() => ({}));
-    if (!["gantara_pagi", "gisella", "gantara_sore", "dante", "gregorius"].includes(b.jenis)) return new Response("bad", { status: 400 });
+    if (!["gantara_pagi", "gisella", "gantara_sore", "gregorius"].includes(b.jenis)) return new Response("bad", { status: 400 });
     try { return new Response(JSON.stringify({ ok: true, hasil: await jalankanLaporan(b.jenis) }), { headers: { "content-type": "application/json" } }); }
     catch (e) { console.error("laporan", e); return new Response(JSON.stringify({ ok: false, galat: String((e as Error)?.message || e) }), { status: 500 }); }
   }
