@@ -198,7 +198,7 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:14px;color:var(--ink)
     <div>
       <a class="back" href="/sample-request.html" id="kembali">‹ Kembali ke menu Internal</a>
       <h1>Kantor Girlhood Den</h1>
-      <p class="sub">Karyawan AI bekerja di mejanya, ngopi di pantry, rapat tiap Jumat sore, dan datang ke ruang CEO/COO kalau butuh keputusan. Klik karyawan untuk melihat kerjanya.</p>
+      <p class="sub">Karyawan AI bekerja di mejanya, ngopi di pantry, rapat tiap Jumat sore, dan datang ke ruang CEO kalau butuh keputusan. Klik karyawan untuk melihat kerjanya.</p>
     </div>
     <div class="clock"><b id="jam">--.--</b><span id="hari">WIB</span></div>
   </header>
@@ -226,7 +226,7 @@ textarea{width:100%;min-height:64px;font:inherit;font-size:14px;color:var(--ink)
     <div class="kiri">
     <div class="card">
       <h2>Menunggu keputusan</h2>
-      <p class="hint" id="reqs-hint">Pertanyaan dari karyawan AI untuk CEO dan COO. Jawabanmu langsung diteruskan.</p>
+      <p class="hint" id="reqs-hint">Pertanyaan dari karyawan AI untuk CEO. Jawabanmu langsung diteruskan.</p>
       <div id="reqs"><p class="empty">Belum ada yang menunggu keputusan.</p></div>
       <div id="ubah" class="ubah" hidden></div>
     </div>
@@ -313,7 +313,7 @@ const AG = [
   {id:"caroline", nm:"Caroline", rl:"Asisten AE", job:"Bantu Ara: brand yang belum kirim sample, produk viral, analisa brand vs pesaing, plus data FastMoss. Disuruh lewat Lark, misal: Caroline, sample yang belum dikirim brand.", desk:[940,505], an:"e"},
   {id:"nadine", nm:"Nadine", rl:"Asisten Creator", job:"Bantu Riche & Caca: cari KOL potensial dari data FastMoss (dipisah: belum join / terindikasi Saturnine / sudah terdaftar) dan KOL lama yang perlu disapa. Disuruh lewat Lark, misal: Nadine, KOL KIME yang belum join.", desk:[866,570], an:"g"},
 ];
-const BOSS = [{id:"ceo", nm:"CEO", rl:"Ruang CEO", boss:true, pos:[585,250]}, {id:"gabriella", nm:"Gabriella", rl:"COO", boss:true, pos:[1140,350]}];
+const BOSS = [{id:"ceo", nm:"CEO", rl:"Ruang CEO", boss:true, pos:[585,250]}];
 const SLOTS = {
   ceo:[[690,300],[770,262],[650,312]],
   coo:[[958,338],[1005,322],[930,350]],
@@ -376,7 +376,7 @@ GLASS.forEach(g => { g.m = (g.b[1]-g.a[1])/(g.b[0]-g.a[0]); g.at = x => g.a[1] +
   document.getElementById("stage").appendChild(svg);
 })();
 
-const TAGS = [["Ruang rapat",170,118],["Ruang CEO",650,140],["Ruang COO",1060,250],["Area kerja",700,560],["Lounge",250,500],["Pantry",1150,520]];
+const TAGS = [["Ruang rapat",170,118],["Ruang CEO",650,140],["Area kerja",700,560],["Lounge",250,500],["Pantry",1150,520]];
 const LABEL = {kerja:"Sedang kerja", selesai:"Sudah setor", menunggu:"Menunggu keputusan", istirahat:"Istirahat"};
 const state = {agents:{}, reqs:[], outs:[], filter:"semua", peran:null, open:new Set()};
 const chars = {};
@@ -422,7 +422,7 @@ function statusOf(a, t){
   const d = state.agents[a.id] || {};
   const simTanya = SIM === "keputusan" ? ({gantara:{untuk:"ceo"}, caroline:{untuk:"ceo"}})[a.id] : null;
   const tanya = SIM ? simTanya : state.reqs.find(r => r.agent === a.id && r.status !== "dijawab");
-  if (tanya) return {st:"menunggu", place:tanya.untuk === "coo" ? "coo" : "ceo", task:d.task};
+  if (tanya) return {st:"menunggu", place:"ceo", task:d.task};
   if (t.rapat) return {st:"kerja", place:"rapat", task:"Rapat evaluasi mingguan"};
   if (!t.kerja) return {st:"istirahat", place:"lounge", task:d.task};
   return {st:d.status || "kerja", place:"meja", task:d.task || ""};
@@ -520,7 +520,7 @@ function showPop(c){
 document.addEventListener("click", e => { if (pop && !e.target.closest(".pop")){ pop.remove(); pop = null; } });
 function waktu(iso){ if (!iso) return ""; try { return new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}).format(new Date(iso)); } catch { return ""; } }
 function toast(t){ const e = el("div","toast",t); document.body.appendChild(e); setTimeout(() => e.remove(), 2600); }
-function bolehJawab(r){ return state.peran === "ceo" || (state.peran === "coo" && r.untuk === "coo"); }
+function bolehJawab(r){ return state.peran === "ceo"; }
 const JENIS_UBAH = {username:"Ganti username TikTok", alamat:"Ganti alamat", no_hp:"Ganti nomor HP", bekukan:"Bekukan akun", aktifkan:"Aktifkan akun", lainnya:"Perubahan lain", bug:"Laporan bug"};
 const STATUS_UBAH = {menunggu:"Menunggu CEO", dijalankan:"Sudah dijalankan", ditolak:"Ditolak", gagal:"Gagal dijalankan", diteruskan:"Diteruskan ke developer"};
 function nilaiUbah(o){
@@ -565,8 +565,8 @@ function renderReqs(){
   renderPerubahan();
   const box = $("reqs"), open = state.reqs.filter(r => r.status !== "dijawab");
   if (state.peran === "tim"){
-    $("reqs-hint").textContent = "Pertanyaan ke CEO/COO hanya bisa dibaca dan dijawab oleh CEO dan COO.";
-    box.replaceChildren(el("p","empty", open.length ? open.length + " pertanyaan sedang menunggu jawaban CEO/COO." : "Belum ada yang menunggu keputusan."));
+    $("reqs-hint").textContent = "Pertanyaan ke CEO hanya bisa dibaca dan dijawab oleh CEO.";
+    box.replaceChildren(el("p","empty", open.length ? open.length + " pertanyaan sedang menunggu jawaban CEO." : "Belum ada yang menunggu keputusan."));
     return;
   }
   if (!open.length){ box.replaceChildren(el("p","empty","Belum ada yang menunggu keputusan.")); return; }
@@ -576,7 +576,7 @@ function renderReqs(){
   for (const r of open){
     const a = r.jenis === "kuota" ? {nm:"Permintaan kuota"} : (AG.find(x => x.id === r.agent) || {nm:r.agent});
     const w = el("div","req"), who = el("div","who");
-    who.append(el("b",null,a.nm), document.createTextNode(" untuk " + (r.untuk === "coo" ? "Gabriella" : "CEO") + " · " + waktu(r.waktu)));
+    who.append(el("b",null,a.nm), document.createTextNode(" untuk " + "CEO" + " · " + waktu(r.waktu)));
     w.append(who, el("p",null,r.pertanyaan || ""));
     if (r.jenis === "kuota" && bolehJawab(r)){
       const d = el("div","duo"), ya = el("button","btn","Setujui +15"), no = el("button","btn sek","Tolak");

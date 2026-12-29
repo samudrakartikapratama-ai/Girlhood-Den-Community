@@ -1,5 +1,5 @@
 // Tes tim di Aura: gaya kerja, logika & angka, studi kasus. Ada batas waktu per bagian (dicatat di server).
-// Peserta hanya melihat soal; kunci & skor hanya untuk pimpinan (CEO/COO) dan dikirim ke Lark skp & Gabriella.
+// Peserta hanya melihat soal; kunci & skor hanya untuk pimpinan (CEO/COO) dan dikirim ke Lark skp.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { ARTI_GAYA, Bagian, JUDUL, KASUS, LOGIKA, nilaiGaya, nilaiLogika, RUBRIK, soalUntukKlien, URUTAN, WAKTU } from "./soal.ts";
@@ -109,7 +109,7 @@ async function selesaikan(sesiId: string) {
   await db.from("aura_tes_sesi").update({ skor, status: "selesai", selesai_at: new Date().toISOString() }).eq("id", sesiId);
   if (kasus?.galat) { console.error("nilai kasus gagal", kasus.galat); return; } // rapor dikirim setelah dinilai ulang
   const g = gaya.skor;
-  await kirimLark(`Hasil tes ${nama} (${peran}) — rahasia, hanya untuk skp & Gabriella\n\n`
+  await kirimLark(`Hasil tes ${nama} (${peran}) — rahasia, hanya untuk skp\n\n`
     + `Gaya kerja: ${gaya.utama}/${gaya.kedua} (D ${g.D}, I ${g.I}, S ${g.S}, C ${g.C})\n${ARTI_GAYA[gaya.utama as "D"]}\n\n`
     + `Logika & angka: ${logika.benar}/${logika.total} benar, skor berbobot ${logika.persen_berbobot}% (${logika.kategori})\n`
     + `Studi kasus: rata-rata ${kasus?.rata ?? "-"}/5 (3 = setara lulusan baru yang baik, 4 = profesional berpengalaman)\n\n`
@@ -215,7 +215,7 @@ async function selesaikanSim(simId: string) {
   await db.from("aura_simulasi").update({ skor: nilai, status: "selesai", selesai_at: new Date().toISOString() }).eq("id", simId);
   if (nilai.galat) { console.error("sim nilai gagal", nilai.galat); return; }
   const { data: o } = await db.from("internal_staff").select("nama").eq("id", s.staff_id).maybeSingle();
-  await kirimLark(`Hasil Simulasi Top Creator ${o?.nama || "?"} — rahasia, hanya untuk skp & Gabriella\n\n`
+  await kirimLark(`Hasil Simulasi Top Creator ${o?.nama || "?"} — rahasia, hanya untuk skp\n\n`
     + `Rata-rata: ${nilai.rata ?? "-"}/5 (3 = lulusan baru yang baik, 4 = profesional)\n`
     + `Hunting ${nilai.hunting ?? "-"} · Approach ${nilai.approach ?? "-"} · Negosiasi ${nilai.negosiasi ?? "-"} · Diagnosis ${nilai.diagnosis ?? "-"} · Sikap ${nilai.sikap ?? "-"}\n\n`
     + `Pilihan creator: ${pilih.map((x) => x.akun).join(", ") || "-"}\n`

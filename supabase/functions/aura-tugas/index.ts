@@ -1,9 +1,9 @@
 // Jadwal kerja harian Aura (dipanggil cron database, kunci rahasia dari Vault):
 //  pagi   08.00 WIB  buat tugas dari data (tampil di menu Tugas Aura, tanpa Lark)
 //  ingat  16.25 WIB  pengingat setor tampil di Aura, tanpa Lark
-//  rekap  17.00 WIB  rekap ke skp & Gabriella: siapa setor, tugas selesai, opsi, progres KPI
+//  rekap  17.00 WIB  rekap ke skp: siapa setor, tugas selesai, opsi, progres KPI
 //  senin  08.30 WIB  (Senin) daftar brand yang tidak merespons request sampel ke skp
-//  sore   17.00 WIB  analisa laporan harian tim (hasil, kekurangan, rekomendasi, blind spot) ke skp & Gabriella; { uji: true, tanggal? } = hanya teks
+//  sore   17.00 WIB  analisa laporan harian tim (hasil, kekurangan, rekomendasi, blind spot) ke skp; { uji: true, tanggal? } = hanya teks
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -80,7 +80,7 @@ async function penerimaPimpinan(): Promise<{ nama: string; open_id: string }[]> 
   return JSON.parse(String(data?.value || "[]"));
 }
 
-// ---------- Laporan sore (17.00): Aura mengolah laporan harian tim jadi analisa untuk skp & Gabriella (chat pribadi Lark) ----------
+// ---------- Laporan sore (17.00): Aura mengolah laporan harian tim jadi analisa untuk skp (chat pribadi Lark) ----------
 const ANTHROPIC_KEY = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = "claude-sonnet-5-5";
 
