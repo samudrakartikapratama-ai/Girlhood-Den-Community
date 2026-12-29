@@ -125,7 +125,7 @@ type IsiSore = { orang: { nama: string; hasil: string; kendala: string; saran: s
 
 async function tulisSore(bahan: any): Promise<IsiSore> {
   const { bible, ...data } = bahan;
-  const perintah = `Kamu Aura, asisten internal Girlhood Den. Pembacanya skp (CEO, punya ADHD) dan Bu Gabriella (COO). Mereka hanya mau inti yang berbobot.
+  const perintah = `Kamu Aura, asisten internal Girlhood Den. Pembacanya skp (CEO, punya ADHD). Dia hanya mau inti yang berbobot. Semua izin, eskalasi, dan keputusan diarahkan ke skp; jangan pernah menyarankan minta izin atau melapor ke Gabriella.
 
 BIBLE (cara kerja skp, dasar saranmu):
 ${bible}
